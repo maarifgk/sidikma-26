@@ -43,6 +43,7 @@ class CreateUser extends CreateRecord
             : true;
         $data['created_by'] = auth()->id();
         $data['updated_by'] = auth()->id();
+        $data['nuptk'] = $this->normalizeNuptk($data['nuptk'] ?? null);
 
         return $this->writableUserAttributes($data);
     }
@@ -77,8 +78,7 @@ class CreateUser extends CreateRecord
             $columns = collect(DatabaseSchema::connection($connection)->getColumns('users'))
                 ->filter(fn (array $column): bool => blank($column['generation'] ?? null)
                     && ! ($column['computed'] ?? false))
-                ->pluck('name')
-                ->flip();
+                ->keyBy('name');
         } catch (Throwable $exception) {
             Log::error('Unable to inspect users schema for admin creation.', [
                 'exception_class' => $exception::class,
@@ -88,6 +88,38 @@ class CreateUser extends CreateRecord
                 'form' => 'Akun admin belum dapat disimpan karena struktur tabel pengguna tidak dapat diperiksa.',
             ]);
         }
+
+        // Keep the legacy users columns populated when they exist. These are
+        // the same values used by the Guru/Pegawai account creation flow.
+        $data = array_replace([
+            'nuptk' => '0',
+            'ptt_lulus' => '-',
+            'p_studi' => '-',
+            'nama_kelas' => '-',
+            'nama_jurusan' => '-',
+            'tempat_lahir' => '-',
+            'skbfr2025' => '-',
+            'no_tlp' => null,
+            'role' => 0,
+            'thn_pelajaran' => (string) now()->year,
+            'kelas1' => 0,
+            'kelas2' => 0,
+            'kelas3' => 0,
+            'kelas4' => 0,
+            'kelas5' => 0,
+            'kelas6' => 0,
+            'kelas7' => 0,
+            'kelas8' => 0,
+            'kelas9' => 0,
+            'jumlahsiswa' => 0,
+            'akreditasi' => '-',
+            'masaakreditasi' => '-',
+            'statustanah' => '-',
+            'luastanah' => '0',
+            'sertifikat' => '-',
+            'atasnama' => '-',
+            'phbnu' => '-',
+        ], $data);
 
         if (! $columns->has('name') && ! $columns->has('nama_lengkap')) {
             throw ValidationException::withMessages([
@@ -110,8 +142,45 @@ class CreateUser extends CreateRecord
             $data['status'] = ($data['is_active'] ?? true) ? 'ON' : 'OFF';
         }
 
+        $payload = array_intersect_key($data, $columns->all());
+        $missingRequiredColumns = $columns
+            ->reject(fn (array $column, string $name): bool => in_array($name, [
+                'id', 'created_at', 'updated_at',
+            ], true))
+            ->filter(fn (array $column, string $name): bool => ! ($column['auto_increment'] ?? false)
+                && ! ($column['nullable'] ?? false)
+                && ($column['default'] ?? null) === null
+                && (! array_key_exists($name, $payload) || $payload[$name] === null))
+            ->keys()
+            ->values()
+            ->all();
+
+        if ($missingRequiredColumns !== []) {
+            throw ValidationException::withMessages([
+                'form' => 'Akun admin belum dapat disimpan karena kolom wajib users belum memiliki nilai: '
+                    . implode(', ', $missingRequiredColumns) . '.',
+            ]);
+        }
+
         // Remove form-only fields and any runtime field absent from the
         // actual users table before Eloquent builds the INSERT statement.
-        return array_intersect_key($data, $columns->all());
+        return $payload;
+    }
+
+    private function normalizeNuptk(mixed $value): string
+    {
+        $value = trim((string) ($value ?? ''));
+
+        if ($value === '' || $value === '0') {
+            return '0';
+        }
+
+        if (preg_match('/^\d{16}$/', $value) !== 1) {
+            throw ValidationException::withMessages([
+                'form' => 'NUPTK harus berupa tepat 16 digit angka atau 0 jika belum tersedia.',
+            ]);
+        }
+
+        return $value;
     }
 }

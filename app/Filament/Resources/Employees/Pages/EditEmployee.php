@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class EditEmployee extends EditRecord
 {
@@ -77,15 +78,10 @@ class EditEmployee extends EditRecord
                     ]);
                 }
 
-                $account = User::query()->create([
-                    'name' => $record->name,
-                    'nama_lengkap' => $record->name,
-                    'email' => $email,
-                    'password' => Hash::make($this->newAccountPassword),
-                    'is_active' => true,
-                    'created_by' => auth()->id(),
-                    'updated_by' => auth()->id(),
-                ]);
+                $account = new User;
+                $account->setConnection($record->getConnectionName());
+                $account->forceFill($this->newUserAttributes($record, $email));
+                $account->save();
                 $account->syncRoles([User::ROLE_GURU_PEGAWAI]);
                 $record->user_id = $account->getKey();
             }
@@ -169,6 +165,29 @@ class EditEmployee extends EditRecord
         if ($attributes !== []) {
             $account->forceFill($attributes)->save();
         }
+    }
+
+    /** @return array<string, mixed> */
+    private function newUserAttributes(Model $record, string $email): array
+    {
+        $connection = $record->getConnectionName() ?: (string) config('database.default');
+        $columns = collect(Schema::connection($connection)->getColumns('users'))
+            ->filter(fn (array $column): bool => blank($column['generation'] ?? null)
+                && ! ($column['computed'] ?? false))
+            ->pluck('name')
+            ->flip();
+
+        $attributes = [
+            'nama_lengkap' => $record->name,
+            'nuptk' => $record->nuptk ?? '0',
+            'email' => $email,
+            'password' => Hash::make($this->newAccountPassword),
+            'is_active' => true,
+            'created_by' => auth()->id(),
+            'updated_by' => auth()->id(),
+        ];
+
+        return array_intersect_key($attributes, $columns->all());
     }
 
     protected function getHeaderActions(): array

@@ -49,6 +49,24 @@ final class SidikmaEmployeeData
         return $value !== null && preg_match('/^\d{16}$/', $value) === 1 ? $value : null;
     }
 
+    public static function normalizeNuptkInput(mixed $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $value = trim((string) $value);
+
+        return $value === '' || $value === '0' ? null : $value;
+    }
+
+    public static function isValidNuptkInput(mixed $value): bool
+    {
+        $value = self::normalizeNuptkInput($value);
+
+        return $value === null || preg_match('/^\d{16}$/', $value) === 1;
+    }
+
     public static function gender(mixed $value): ?string
     {
         $value = mb_strtolower(trim((string) $value));

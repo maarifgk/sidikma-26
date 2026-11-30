@@ -6,6 +6,7 @@ use App\Models\Employee;
 use App\Models\EmployeePosition;
 use App\Models\School;
 use App\Models\User;
+use App\Support\SidikmaEmployeeData;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
@@ -19,6 +20,9 @@ use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Closure;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use Throwable;
 
 class EmployeeForm
 {
@@ -55,6 +59,38 @@ class EmployeeForm
                     ->columnSpanFull(),
                 FileUpload::make('avatar_path')
                     ->label('Foto Guru/Pegawai')
+                    ->rules([
+                        'bail',
+                        static function (string $attribute, mixed $value, Closure $fail): void {
+                            if (! $value instanceof TemporaryUploadedFile) {
+                                return;
+                            }
+
+                            try {
+                                if (! $value->exists()) {
+                                    $fail('Foto gagal diproses. Silakan unggah kembali foto profil.');
+
+                                    return;
+                                }
+
+                                $stream = $value->readStream();
+
+                                if (! is_resource($stream)) {
+                                    $fail('Foto gagal diproses. Silakan unggah kembali foto profil.');
+
+                                    return;
+                                }
+
+                                fclose($stream);
+
+                                if ($value->dimensions() === false) {
+                                    $fail('Foto gagal diproses. Silakan unggah kembali foto profil.');
+                                }
+                            } catch (Throwable) {
+                                $fail('Foto gagal diproses. Silakan unggah kembali foto profil.');
+                            }
+                        },
+                    ])
                     ->image()
                     ->imageEditor()
                     ->imageCropAspectRatio('3:4')
@@ -67,7 +103,7 @@ class EmployeeForm
                     ->disk('public')
                     ->directory('employee-avatars')
                     ->visibility('public')
-                    ->maxSize(1024000)
+                    ->maxSize(5120)
                     ->hidden(fn (string $operation): bool => $operation === 'view')
                     ->columnSpanFull(),
                 TextInput::make('name')
@@ -89,13 +125,46 @@ class EmployeeForm
                     ),
                 TextInput::make('nuptk')
                     ->label('NUPTK/NPK')
-                    ->maxLength(30)
-                    ->regex('/^[A-Z0-9._\/-]+$/i')
-                    ->unique(ignoreRecord: true)
+                    ->helperText('Masukkan 16 digit NUPTK. Jika belum memiliki NUPTK, isi 0.')
+                    ->nullable()
+                    ->rules(fn (?Employee $record): array => [
+                        static function (string $attribute, mixed $value, Closure $fail) use ($record): void {
+                            if (self::shouldPreserveLegacyNuptk($value, $record)) {
+                                return;
+                            }
+
+                            if (! SidikmaEmployeeData::isValidNuptkInput($value)) {
+                                $fail('NUPTK harus berupa tepat 16 digit angka atau 0 jika belum memiliki NUPTK.');
+                            }
+                        },
+                        static function (string $attribute, mixed $value, Closure $fail) use ($record): void {
+                            if (self::shouldPreserveLegacyNuptk($value, $record)) {
+                                return;
+                            }
+
+                            $value = SidikmaEmployeeData::normalizeNuptkInput($value);
+
+                            if ($value === null) {
+                                return;
+                            }
+
+                            $query = Employee::query()->where('nuptk', $value);
+
+                            if ($record?->exists) {
+                                $query->whereKeyNot($record->getKey());
+                            }
+
+                            if ($query->exists()) {
+                                $fail('NUPTK sudah digunakan oleh guru/pegawai lain.');
+                            }
+                        },
+                    ])
                     ->mutateStateForValidationUsing(
-                        fn (?string $state): ?string => self::normalizeCode($state),
+                        fn (mixed $state, ?Employee $record): ?string => self::normalizeNuptkForEdit($state, $record),
                     )
-                    ->dehydrateStateUsing(fn (?string $state): ?string => self::normalizeCode($state)),
+                    ->dehydrateStateUsing(
+                        fn (mixed $state, ?Employee $record): ?string => self::normalizeNuptkForEdit($state, $record),
+                    ),
                 TextInput::make('birth_place')
                     ->label('Tempat Lahir')
                     ->maxLength(100),
@@ -267,6 +336,30 @@ class EmployeeForm
     private static function normalizeCode(?string $code): ?string
     {
         return filled($code) ? strtoupper(trim($code)) : null;
+    }
+
+    private static function normalizeNuptkForEdit(mixed $state, ?Employee $record): ?string
+    {
+        if (self::shouldPreserveLegacyNuptk($state, $record)) {
+            return (string) $record?->getRawOriginal('nuptk');
+        }
+
+        return SidikmaEmployeeData::normalizeNuptkInput($state);
+    }
+
+    private static function shouldPreserveLegacyNuptk(mixed $state, ?Employee $record): bool
+    {
+        if (! $record?->exists) {
+            return false;
+        }
+
+        $original = $record->getRawOriginal('nuptk');
+
+        if ($original === null || preg_match('/^\d{16}$/', trim((string) $original)) === 1) {
+            return false;
+        }
+
+        return (string) $state === (string) $original;
     }
 
     private static function normalizeIdentifier(?string $identifier): ?string

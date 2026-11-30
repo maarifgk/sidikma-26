@@ -5,6 +5,7 @@ namespace App\Filament\Imports;
 use App\Models\Employee;
 use App\Models\Foundation;
 use App\Models\User;
+use App\Support\SidikmaEmployeeData;
 use Filament\Actions\Imports\ImportColumn;
 use Filament\Actions\Imports\Importer;
 use Filament\Actions\Imports\Models\Import;
@@ -111,9 +112,14 @@ class EmployeeImporter extends Importer
             ImportColumn::make('nuptk')
                 ->label('NUPTK')
                 ->example('6543210987654321')
+                ->castStateUsing(fn (mixed $state): ?string => SidikmaEmployeeData::normalizeNuptkInput($state))
                 ->rules(fn (ImportColumn $column): array => [
                     'nullable',
-                    'digits:16',
+                    function (string $attribute, mixed $state, mixed $fail): void {
+                        if (! SidikmaEmployeeData::isValidNuptkInput($state)) {
+                            $fail('NUPTK harus berupa tepat 16 digit angka atau 0 jika belum memiliki NUPTK.');
+                        }
+                    },
                     Rule::unique('employees', 'nuptk')->ignore($column->getRecord()),
                 ]),
             ImportColumn::make('gender')

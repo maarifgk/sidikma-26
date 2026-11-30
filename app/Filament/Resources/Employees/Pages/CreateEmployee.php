@@ -13,7 +13,12 @@ use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema as DatabaseSchema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class CreateEmployee extends CreateRecord
 {
@@ -74,57 +79,56 @@ class CreateEmployee extends CreateRecord
 
         abort_unless($actor instanceof User, 403);
 
-        return DB::transaction(function () use ($data, $actor): Employee {
-            $account = User::query()->create([
-                'nama_lengkap' => $data['name'],
-                'nuptk' => $data['nuptk'] ?? $data['employee_code'],
-                'ptt_lulus' => $data['last_education'] ?? '-',
-                'p_studi' => $data['program_study'] ?? '-',
-                'email' => $data['email'],
-                'nama_kelas' => '-',
-                'nama_jurusan' => '-',
-                'tempat_lahir' => $data['birth_place'] ?? '-',
-                'skbfr2025' => '-',
-                'no_tlp' => $data['phone'] ?? null,
-                'password' => $this->applicationPassword,
-                'role' => 0,
-                'thn_pelajaran' => (string) now()->year,
-                'kelas1' => 0,
-                'kelas2' => 0,
-                'kelas3' => 0,
-                'kelas4' => 0,
-                'kelas5' => 0,
-                'kelas6' => 0,
-                'kelas7' => 0,
-                'kelas8' => 0,
-                'kelas9' => 0,
-                'jumlahsiswa' => 0,
-                'akreditasi' => '-',
-                'masaakreditasi' => '-',
-                'statustanah' => '-',
-                'luastanah' => '0',
-                'sertifikat' => '-',
-                'atasnama' => '-',
-                'phbnu' => '-',
-                'created_by' => $actor->getKey(),
-                'updated_by' => $actor->getKey(),
+        $connection = (string) config('database.default');
+        $this->assertSharedDatabaseConnection($connection);
+        $userColumns = $this->writableUserColumns($connection);
+
+        if (! array_key_exists('name', $userColumns)
+            && ! array_key_exists('nama_lengkap', $userColumns)) {
+            throw ValidationException::withMessages([
+                'form' => 'Data akun pengguna tidak dapat disimpan karena kolom nama tidak tersedia.',
             ]);
+        }
+
+        $database = DB::connection($connection);
+        $avatarPath = $data['avatar_path'] ?? null;
+        $transactionStarted = false;
+        $commitAttempted = false;
+        $rollbackSucceeded = false;
+
+        try {
+            $database->beginTransaction();
+            $transactionStarted = true;
+
+            $account = new User;
+            $account->setConnection($connection);
+            $account->fill($this->userAttributes($data, $actor, $userColumns));
+            $account->save();
             $account->syncRoles([User::ROLE_GURU_PEGAWAI]);
 
-            $employee = Employee::query()->create([
+            $employee = new Employee;
+            $employee->setConnection($connection);
+            $employee->fill([
                 ...$data,
                 'user_id' => $account->getKey(),
             ]);
+            $employee->save();
 
-            Membership::query()->create([
+            $membership = new Membership;
+            $membership->setConnection($connection);
+            $membership->fill([
                 'user_id' => $account->getKey(),
                 'foundation_id' => $employee->foundation_id,
                 'school_id' => $employee->school_id,
                 'status' => 'active',
                 'start_date' => $this->assignmentStartDate,
             ]);
+            $membership->save();
 
-            $employee->assignments()->create([
+            $assignment = new EmployeeAssignment;
+            $assignment->setConnection($connection);
+            $assignment->fill([
+                'employee_id' => $employee->getKey(),
                 'employee_position_id' => $this->positionId,
                 'foundation_id' => $employee->foundation_id,
                 'school_id' => $employee->school_id,
@@ -133,9 +137,152 @@ class CreateEmployee extends CreateRecord
                 'status' => EmployeeAssignment::STATUS_ACTIVE,
                 'is_primary' => true,
             ]);
+            $assignment->save();
+
+            $commitAttempted = true;
+            $database->commit();
 
             return $employee;
-        });
+        } catch (Throwable $exception) {
+            Log::error('Employee creation failed.', [
+                'exception_class' => $exception::class,
+                'phase' => $commitAttempted ? 'commit' : 'transaction',
+            ]);
+
+            if ($transactionStarted && ! $commitAttempted) {
+                try {
+                    if ($database->transactionLevel() > 0) {
+                        $database->rollBack();
+                    }
+
+                    $rollbackSucceeded = true;
+                } catch (Throwable $rollbackException) {
+                    Log::error('Employee creation rollback failed.', [
+                        'exception_class' => $rollbackException::class,
+                        'original_exception_class' => $exception::class,
+                    ]);
+                }
+            }
+
+            if ($rollbackSucceeded && is_string($avatarPath) && filled($avatarPath)) {
+                $this->deleteUnreferencedAvatar($connection, $avatarPath);
+            }
+
+            if ($exception instanceof ValidationException) {
+                throw $exception;
+            }
+
+            throw ValidationException::withMessages([
+                'form' => 'Data guru/pegawai gagal disimpan. Silakan periksa kembali data dan coba lagi.',
+            ]);
+        }
+    }
+
+    /** @return array<string, string> */
+    private function writableUserColumns(string $connection): array
+    {
+        try {
+            return collect(DatabaseSchema::connection($connection)->getColumns('users'))
+                ->filter(fn (array $column): bool => blank($column['generation'] ?? null)
+                    && ! ($column['computed'] ?? false))
+                ->pluck('name')
+                ->mapWithKeys(fn (string $column): array => [$column => $column])
+                ->all();
+        } catch (Throwable $exception) {
+            Log::error('Unable to inspect users schema for employee creation.', [
+                'exception_class' => $exception::class,
+            ]);
+
+            throw ValidationException::withMessages([
+                'form' => 'Data guru/pegawai belum dapat disimpan karena struktur akun pengguna tidak dapat diperiksa.',
+            ]);
+        }
+    }
+
+    /** @param array<string, mixed> $data */
+    private function userAttributes(array $data, User $actor, array $userColumns): array
+    {
+        $attributes = [
+            'name' => $data['name'],
+            'nama_lengkap' => $data['name'],
+            // users.nuptk is NOT NULL in production; employees.nuptk remains NULL.
+            'nuptk' => $data['nuptk'] ?? '0',
+            'ptt_lulus' => $data['last_education'] ?? '-',
+            'p_studi' => $data['program_study'] ?? '-',
+            'email' => $data['email'],
+            'nama_kelas' => '-',
+            'nama_jurusan' => '-',
+            'tempat_lahir' => $data['birth_place'] ?? '-',
+            'skbfr2025' => '-',
+            'no_tlp' => $data['phone'] ?? null,
+            'phone_number' => $data['phone'] ?? null,
+            'password' => $this->applicationPassword,
+            'role' => 0,
+            'thn_pelajaran' => (string) now()->year,
+            'kelas1' => 0,
+            'kelas2' => 0,
+            'kelas3' => 0,
+            'kelas4' => 0,
+            'kelas5' => 0,
+            'kelas6' => 0,
+            'kelas7' => 0,
+            'kelas8' => 0,
+            'kelas9' => 0,
+            'jumlahsiswa' => 0,
+            'akreditasi' => '-',
+            'masaakreditasi' => '-',
+            'statustanah' => '-',
+            'luastanah' => '0',
+            'sertifikat' => '-',
+            'atasnama' => '-',
+            'phbnu' => '-',
+            'created_by' => $actor->getKey(),
+            'updated_by' => $actor->getKey(),
+        ];
+
+        return array_intersect_key($attributes, $userColumns);
+    }
+
+    private function deleteUnreferencedAvatar(string $connection, string $avatarPath): void
+    {
+        try {
+            if (Employee::on($connection)->where('avatar_path', $avatarPath)->exists()) {
+                Log::warning('Skipped employee avatar cleanup because the path is still referenced.');
+
+                return;
+            }
+
+            Storage::disk('public')->delete($avatarPath);
+        } catch (Throwable $cleanupException) {
+            Log::warning('Failed to clean up employee avatar after rollback.', [
+                'exception_class' => $cleanupException::class,
+            ]);
+        }
+    }
+
+    private function assertSharedDatabaseConnection(string $connection): void
+    {
+        $default = config("database.connections.{$connection}", []);
+        $sidikma = config('database.connections.sidikma_induk', []);
+        $activityConnection = config('activitylog.database_connection');
+
+        if (filled($activityConnection) && $activityConnection !== $connection) {
+            throw ValidationException::withMessages([
+                'form' => 'Data guru/pegawai belum dapat disimpan karena koneksi pencatatan aktivitas belum sama.',
+            ]);
+        }
+
+        $keys = in_array($default['driver'] ?? null, ['mysql', 'mariadb', 'pgsql', 'sqlsrv'], true)
+            ? ['driver', 'host', 'port', 'database', 'username', 'unix_socket']
+            : ['driver', 'database'];
+
+        foreach ($keys as $key) {
+            if ((string) ($default[$key] ?? '') !== (string) ($sidikma[$key] ?? '')) {
+                throw ValidationException::withMessages([
+                    'form' => 'Data guru/pegawai belum dapat disimpan karena koneksi database modul belum sama.',
+                ]);
+            }
+        }
     }
 
     protected function getCreateFormAction(): Action

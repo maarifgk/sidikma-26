@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Employees\Schemas;
 
+use App\Support\SidikmaEmployeeData;
 use App\Models\Employee;
 use App\Models\EmployeePosition;
 use App\Models\School;
@@ -14,6 +15,9 @@ use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
+use Closure;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use Throwable;
 use Illuminate\Validation\Rule;
 
 class EmployeeCreateForm
@@ -58,15 +62,23 @@ class EmployeeCreateForm
                 TextInput::make('nuptk')
                     ->label('NUPTK/NPK')
                     ->placeholder('Masukan NUPTK/NPK')
-                    ->maxLength(30)
-                    ->regex('/^[A-Z0-9._\/-]+$/i')
+                    ->helperText('Masukkan 16 digit NUPTK. Jika belum memiliki NUPTK, isi 0.')
+                    ->maxLength(16)
+                    ->nullable()
                     ->unique('employees', 'nuptk')
-                    ->mutateStateForValidationUsing(fn (?string $state): ?string => filled($state)
-                        ? strtoupper(trim($state))
-                        : null)
-                    ->dehydrateStateUsing(fn (?string $state): ?string => filled($state)
-                        ? strtoupper(trim($state))
-                        : null),
+                    ->rules([
+                        static function (string $attribute, mixed $value, Closure $fail): void {
+                            if (! SidikmaEmployeeData::isValidNuptkInput($value)) {
+                                $fail('NUPTK harus berupa tepat 16 digit angka atau 0 jika belum memiliki NUPTK.');
+                            }
+                        },
+                    ])
+                    ->mutateStateForValidationUsing(
+                        fn (mixed $state): ?string => SidikmaEmployeeData::normalizeNuptkInput($state),
+                    )
+                    ->dehydrateStateUsing(
+                        fn (mixed $state): ?string => SidikmaEmployeeData::normalizeNuptkInput($state),
+                    ),
                 TextInput::make('last_education')
                     ->label('PENDIDIKAN TERAKHIR DAN TAHUN LULUS')
                     ->placeholder('Contoh S1,2025')
@@ -151,6 +163,38 @@ class EmployeeCreateForm
                     ->required(),
                 FileUpload::make('avatar_path')
                     ->label('FOTO')
+                    ->rules([
+                        'bail',
+                        static function (string $attribute, mixed $value, Closure $fail): void {
+                            if (! $value instanceof TemporaryUploadedFile) {
+                                return;
+                            }
+
+                            try {
+                                if (! $value->exists()) {
+                                    $fail('Foto gagal diproses. Silakan unggah kembali foto profil.');
+
+                                    return;
+                                }
+
+                                $stream = $value->readStream();
+
+                                if (! is_resource($stream)) {
+                                    $fail('Foto gagal diproses. Silakan unggah kembali foto profil.');
+
+                                    return;
+                                }
+
+                                fclose($stream);
+
+                                if ($value->dimensions() === false) {
+                                    $fail('Foto gagal diproses. Silakan unggah kembali foto profil.');
+                                }
+                            } catch (Throwable) {
+                                $fail('Foto gagal diproses. Silakan unggah kembali foto profil.');
+                            }
+                        },
+                    ])
                     ->image()
                     ->imageEditor()
                     ->imageCropAspectRatio('3:4')
@@ -163,7 +207,7 @@ class EmployeeCreateForm
                     ->disk('public')
                     ->directory('employee-avatars')
                     ->visibility('public')
-                    ->maxSize(1024000),
+                    ->maxSize(5120),
                 Select::make('decree_period')
                     ->label('PERIODE SK YAYASAN')
                     ->placeholder('-- Pilih --')

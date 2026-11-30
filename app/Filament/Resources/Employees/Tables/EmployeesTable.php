@@ -115,6 +115,7 @@ class EmployeesTable
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('nuptk')
                     ->label('NUPTK')
+                    ->formatStateUsing(fn (?string $state): string => filled($state) ? $state : '0')
                     ->searchable()
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('user.email')

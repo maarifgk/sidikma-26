@@ -5,7 +5,6 @@ namespace App\Filament\Resources\Users\Tables;
 use App\Models\User;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
-use Filament\Notifications\Notification;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ToggleColumn;
@@ -57,7 +56,7 @@ class UsersTable
                     ->label('Status')
                     ->disabled(fn (User $record): bool => $record->is(auth()->user())
                         || ! auth()->user()?->can('update', $record))
-                    ->updateStateUsing(function (User $record, bool $state): bool {
+                    ->updateStateUsing(function (User $record, bool $state): bool|array {
                         $previousState = (bool) $record->is_active;
 
                         try {
@@ -91,15 +90,13 @@ class UsersTable
                                 'user_id' => $record->getKey(),
                                 'requested_state' => $state,
                                 'exception_class' => $exception::class,
+                                'exception_message' => $exception->getMessage(),
                             ]);
 
-                            Notification::make()
-                                ->danger()
-                                ->title('Status akun gagal diperbarui')
-                                ->body('Struktur status pengguna belum dapat ditulis. Periksa log aplikasi.')
-                                ->send();
-
-                            return $previousState;
+                            return [
+                                'error' => 'Status akun gagal diperbarui. Periksa log aplikasi.',
+                                'state' => $previousState,
+                            ];
                         }
 
                     })

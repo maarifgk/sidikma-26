@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Support\SidikmaFinanceData;
 use App\Support\SidikmaMasterData;
 use Illuminate\Console\Command;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
@@ -56,115 +57,254 @@ class MigrateSidikmaFinance extends Command
         return self::SUCCESS;
     }
 
+    /** @return array<string, mixed> */
     private function analyze(): array
+    {
+        $context = $this->analysisContext();
+        $invoices = $this->analyzeInvoices($context);
+        $transactions = $this->analyzeTransactions($context, $invoices);
+        $treasury = $this->analyzeTreasury($context);
+
+        $a = array_merge($invoices['counts'], $transactions['counts'], $treasury['counts']);
+        $a['invalid'] = $invoices['counts']['invalid'] + $transactions['counts']['invalid'];
+        $a += $this->duplicateCounters($transactions['payments']);
+
+        return $a + [
+            'billRows' => $invoices['billRows'],
+            'transactionRows' => $transactions['transactionRows'],
+            'treasuryRows' => $treasury['treasuryRows'],
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function analysisContext(): array
     {
         $m = DB::connection('mysql_sidikma');
         $targetConnection = $this->option('target-connection') ?: env('SIDIKMA_TARGET_CONNECTION', 'pgsql');
         $p = DB::connection($targetConnection);
-        $foundation = $p->table('foundations')->whereNull('deleted_at')->sole();
-        $users = $p->table('users')->pluck('id')->flip();
-        $employees = $p->table('employees')->whereNull('deleted_at')->whereNotNull('user_id')->pluck('id', 'user_id');
-        $classNames = $m->table('kelas')->pluck('nama_kelas', 'id');
-        $schools = $p->table('schools')->whereNull('deleted_at')->get()->keyBy(fn ($s) => SidikmaMasterData::normalized($s->name));
-        $years = $m->table('tahun_ajaran')->pluck('tahun', 'id');
-        $types = $m->table('jenis_pembayaran')->pluck('pembayaran', 'id');
-        $targetInvoices = $p->table('payment_invoices')->whereNotNull('legacy_invoice_id')->get()->keyBy('legacy_invoice_id');
-        $targetTransactions = $p->table('payment_transactions')->get()->keyBy('legacy_payment_id');
-        $bills = $m->table('tagihan')->orderBy('id')->get();
+
+        return [
+            'm' => $m,
+            'p' => $p,
+            'foundation' => $p->table('foundations')->whereNull('deleted_at')->sole(),
+            'users' => $p->table('users')->pluck('id')->flip(),
+            'employees' => $p->table('employees')->whereNull('deleted_at')->whereNotNull('user_id')->pluck('id', 'user_id'),
+            'classNames' => $m->table('kelas')->pluck('nama_kelas', 'id'),
+            'schools' => $p->table('schools')->whereNull('deleted_at')->get()->keyBy(fn ($s) => SidikmaMasterData::normalized($s->name)),
+            'years' => $m->table('tahun_ajaran')->pluck('tahun', 'id'),
+            'types' => $m->table('jenis_pembayaran')->pluck('pembayaran', 'id'),
+            'targetInvoices' => $p->table('payment_invoices')->whereNotNull('legacy_invoice_id')->get()->keyBy('legacy_invoice_id'),
+            'targetTransactions' => $p->table('payment_transactions')->get()->keyBy('legacy_payment_id'),
+        ];
+    }
+
+    /** @param array<string, mixed> $c @return array<string, mixed> */
+    private function analyzeInvoices(array $c): array
+    {
+        $bills = $c['m']->table('tagihan')->orderBy('id')->get();
         $billRows = [];
         $billMap = [];
-        $a = ['invoice_source' => $bills->count(), 'invoice_eligible' => 0, 'invoice_existing' => 0, 'transaction_source' => 0, 'transaction_valid' => 0, 'transaction_eligible' => 0, 'transaction_existing' => 0, 'treasury_source' => 0, 'treasury_eligible' => 0, 'treasury_existing' => 0, 'treasury_skipped' => 0, 'invalid' => 0, 'conflict' => 0, 'orphan_invoice_user' => 0, 'orphan_transaction_invoice' => 0, 'zero_or_negative_amount' => 0, 'unknown_payment_status' => 0, 'unknown_payment_method' => 0, 'empty_bulan_id' => 0, 'suspicious_order_id' => 0, 'optional_installment_fields_missing' => 0];
+        $counts = [
+            'invoice_source' => $bills->count(),
+            'invoice_eligible' => 0,
+            'invoice_existing' => 0,
+            'invalid' => 0,
+            'conflict' => 0,
+            'orphan_invoice_user' => 0,
+        ];
+
         foreach ($bills as $b) {
-            $schoolName = $classNames->get($b->kelas_id);
-            $school = $schoolName ? $schools->get(SidikmaMasterData::normalized($schoolName)) : null;
-            $year = SidikmaFinanceData::academicYear($years->get($b->thajaran_id), $b->created_at);
+            $schoolName = $c['classNames']->get($b->kelas_id);
+            $school = $schoolName ? $c['schools']->get(SidikmaMasterData::normalized($schoolName)) : null;
+            $year = SidikmaFinanceData::academicYear($c['years']->get($b->thajaran_id), $b->created_at);
             $uid = (int) $b->user_id;
-            $userId = $users->has($uid) ? $uid : null;
+            $userId = $c['users']->has($uid) ? $uid : null;
+
             if (! $userId) {
-                $a['orphan_invoice_user']++;
-            }$existing = $targetInvoices->get($b->id);
+                $counts['orphan_invoice_user']++;
+            }
+
+            $existing = $c['targetInvoices']->get($b->id);
             if (! $school || ! $year || $b->nilai < 0) {
-                $a['invalid']++;
+                $counts['invalid']++;
                 $status = 'INVALID';
             } elseif ($existing) {
-                $a['invoice_existing']++;
+                $counts['invoice_existing']++;
                 $status = 'EXISTING';
             } else {
-                $a['invoice_eligible']++;
+                $counts['invoice_eligible']++;
                 $status = 'ELIGIBLE';
             }
-            $general = SidikmaMasterData::generalPaymentType((string) $types->get($b->jenis_pembayaran)) ?? trim((string) $types->get($b->jenis_pembayaran));
+
+            $general = SidikmaMasterData::generalPaymentType((string) $c['types']->get($b->jenis_pembayaran))
+                ?? trim((string) $c['types']->get($b->jenis_pembayaran));
             $desc = trim((string) $b->keterangan);
             if ($desc === '' || $desc === '-') {
                 $desc = $general ?: 'Tagihan SIDIKMA';
-            }$payload = ['legacy_invoice_id' => (int) $b->id, 'foundation_id' => (int) $foundation->id, 'school_id' => $school?->id, 'user_id' => $userId, 'employee_id' => $userId ? $employees->get($userId) : null, 'academic_year' => $year, 'invoice_number' => 'SIDIKMA-TAGIHAN-'.$b->id, 'description' => mb_substr($desc.' [SIDIKMA #'.$b->id.']', 0, 255), 'amount' => $b->nilai, 'status' => SidikmaFinanceData::invoiceStatus($b->status), 'payment_method' => null, 'due_date' => null, 'paid_at' => SidikmaFinanceData::invoiceStatus($b->status) === 'paid' ? ($b->updated_at ?: $b->created_at) : null, 'notes' => 'Jenis umum: '.($general ?: '-')];
+            }
+
+            $payload = [
+                'legacy_invoice_id' => (int) $b->id,
+                'foundation_id' => (int) $c['foundation']->id,
+                'school_id' => $school?->id,
+                'user_id' => $userId,
+                'employee_id' => $userId ? $c['employees']->get($userId) : null,
+                'academic_year' => $year,
+                'invoice_number' => 'SIDIKMA-TAGIHAN-'.$b->id,
+                'description' => mb_substr($desc.' [SIDIKMA #'.$b->id.']', 0, 255),
+                'amount' => $b->nilai,
+                'status' => SidikmaFinanceData::invoiceStatus($b->status),
+                'payment_method' => null,
+                'due_date' => null,
+                'paid_at' => SidikmaFinanceData::invoiceStatus($b->status) === 'paid' ? ($b->updated_at ?: $b->created_at) : null,
+                'notes' => 'Jenis umum: '.($general ?: '-'),
+            ];
             $billRows[] = ['legacy_id' => (int) $b->id, 'status' => $status, 'target_id' => $existing?->id, 'payload' => $payload];
             $billMap[(int) $b->id] = $existing?->id;
         }
-        $payments = $m->table('payment')->orderBy('id')->get();
-        $a['transaction_source'] = $payments->count();
+
+        return compact('counts', 'billRows', 'billMap');
+    }
+
+    /** @param array<string, mixed> $c @param array<string, mixed> $invoices @return array<string, mixed> */
+    private function analyzeTransactions(array $c, array $invoices): array
+    {
+        $payments = $c['m']->table('payment')->orderBy('id')->get();
         $transactionRows = [];
+        $counts = [
+            'transaction_source' => $payments->count(),
+            'transaction_valid' => 0,
+            'transaction_eligible' => 0,
+            'transaction_existing' => 0,
+            'invalid' => 0,
+            'orphan_transaction_invoice' => 0,
+            'zero_or_negative_amount' => 0,
+            'unknown_payment_status' => 0,
+            'unknown_payment_method' => 0,
+            'empty_bulan_id' => 0,
+            'suspicious_order_id' => 0,
+            'optional_installment_fields_missing' => 0,
+        ];
+
         foreach ($payments as $t) {
-            $existing = $targetTransactions->get($t->id);
-            $schoolName = $classNames->get($t->kelas_id);
-            $school = $schoolName ? $schools->get(SidikmaMasterData::normalized($schoolName)) : null;
+            $existing = $c['targetTransactions']->get($t->id);
+            $schoolName = $c['classNames']->get($t->kelas_id);
+            $school = $schoolName ? $c['schools']->get(SidikmaMasterData::normalized($schoolName)) : null;
             $uid = (int) $t->user_id;
-            $userId = $users->has($uid) ? $uid : null;
-            $invoiceId = $billMap[(int) $t->tagihan_id] ?? null;
-            if (! $invoiceId && ! collect($billRows)->contains(fn ($r) => $r['legacy_id'] === (int) $t->tagihan_id)) {
-                $a['orphan_transaction_invoice']++;
+            $userId = $c['users']->has($uid) ? $uid : null;
+            $invoiceId = $invoices['billMap'][(int) $t->tagihan_id] ?? null;
+
+            if (! $invoiceId && ! collect($invoices['billRows'])->contains(fn ($r) => $r['legacy_id'] === (int) $t->tagihan_id)) {
+                $counts['orphan_transaction_invoice']++;
             }
+
             $amount = $this->amount($t->nilai);
             $rawStatus = SidikmaMasterData::normalized((string) $t->status);
             $rawMethod = SidikmaMasterData::normalized((string) $t->metode_pembayaran);
-            if (! in_array($rawStatus, ['lunas', 'failed'], true)) $a['unknown_payment_status']++;
-            if (! in_array($rawMethod, ['manual', 'online'], true)) $a['unknown_payment_method']++;
+            if (! in_array($rawStatus, ['lunas', 'failed'], true)) $counts['unknown_payment_status']++;
+            if (! in_array($rawMethod, ['manual', 'online'], true)) $counts['unknown_payment_method']++;
+            if ($amount === null || (float) $amount <= 0) $counts['zero_or_negative_amount']++;
+            if ($t->bulan_id === null || $t->bulan_id === '') $counts['empty_bulan_id']++;
+            if ($t->order_id !== null && ((int) $t->order_id >= 2147483647 || (int) $t->order_id <= 0)) $counts['suspicious_order_id']++;
+
+            $hasInstallmentFields = property_exists($t, 'installment_group')
+                || property_exists($t, 'installment_term')
+                || property_exists($t, 'installment_sequence');
+            if (! $hasInstallmentFields) $counts['optional_installment_fields_missing']++;
+
             if ($amount === null || (float) $amount <= 0) {
-                $a['zero_or_negative_amount']++;
-            }
-            if ($t->bulan_id === null || $t->bulan_id === '') $a['empty_bulan_id']++;
-            if ($t->order_id !== null && ((int) $t->order_id >= 2147483647 || (int) $t->order_id <= 0)) $a['suspicious_order_id']++;
-            $hasInstallmentFields = property_exists($t, 'installment_group') || property_exists($t, 'installment_term') || property_exists($t, 'installment_sequence');
-            if (! $hasInstallmentFields) $a['optional_installment_fields_missing']++;
-            if ($amount === null || (float) $amount <= 0) {
-                $a['invalid']++;
+                $counts['invalid']++;
                 $status = 'INVALID';
             } elseif ($existing) {
-                $a['transaction_existing']++;
+                $counts['transaction_existing']++;
                 $status = 'EXISTING';
             } else {
-                $a['transaction_eligible']++;
+                $counts['transaction_eligible']++;
                 $status = 'ELIGIBLE';
             }
-            $a['transaction_valid'] += $status !== 'INVALID' ? 1 : 0;
-            $transactionRows[] = ['status' => $status, 'payload' => ['payment_invoice_id' => $invoiceId, 'user_id' => $userId, 'school_id' => $school?->id, 'legacy_payment_id' => (int) $t->id, 'legacy_invoice_id' => $t->tagihan_id ?: null, 'gateway_order_id' => $t->order_id ?: null, 'amount' => $amount, 'payment_method' => SidikmaFinanceData::method($t->metode_pembayaran), 'status' => SidikmaFinanceData::transactionStatus($t->status), 'receipt_url' => $this->nullable($t->pdf_url), 'installment_group' => $this->optional($t, 'installment_group'), 'installment_term' => $this->optional($t, 'installment_term'), 'installment_sequence' => $this->optional($t, 'installment_sequence'), 'transacted_at' => $this->dateTime($t->created_at), 'legacy_snapshot' => json_encode((array) $t, JSON_UNESCAPED_SLASHES)]];
+            $counts['transaction_valid'] += $status !== 'INVALID' ? 1 : 0;
+
+            $transactionRows[] = [
+                'status' => $status,
+                'payload' => [
+                    'payment_invoice_id' => $invoiceId,
+                    'user_id' => $userId,
+                    'school_id' => $school?->id,
+                    'legacy_payment_id' => (int) $t->id,
+                    'legacy_invoice_id' => $t->tagihan_id ?: null,
+                    'gateway_order_id' => $t->order_id ?: null,
+                    'amount' => $amount,
+                    'payment_method' => SidikmaFinanceData::method($t->metode_pembayaran),
+                    'status' => SidikmaFinanceData::transactionStatus($t->status),
+                    'receipt_url' => $this->nullable($t->pdf_url),
+                    'installment_group' => $this->optional($t, 'installment_group'),
+                    'installment_term' => $this->optional($t, 'installment_term'),
+                    'installment_sequence' => $this->optional($t, 'installment_sequence'),
+                    'transacted_at' => $this->dateTime($t->created_at),
+                    'legacy_snapshot' => json_encode((array) $t, JSON_UNESCAPED_SLASHES),
+                ],
+            ];
         }
-        $treasury = $m->table('bendaharas')->orderBy('id')->get();
-        $a['treasury_source'] = $treasury->count();
+
+        return compact('counts', 'payments', 'transactionRows');
+    }
+
+    /** @param array<string, mixed> $c @return array<string, mixed> */
+    private function analyzeTreasury(array $c): array
+    {
+        $treasury = $c['m']->table('bendaharas')->orderBy('id')->get();
         $treasuryRows = [];
+        $counts = [
+            'treasury_source' => $treasury->count(),
+            'treasury_eligible' => 0,
+            'treasury_existing' => 0,
+            'treasury_skipped' => 0,
+        ];
+
         foreach ($treasury as $t) {
             $type = ((float) $t->pemasukan) > 0 ? 'income' : (((float) $t->pengeluaran) > 0 ? 'expense' : null);
             $amount = $type === 'income' ? (float) $t->pemasukan : (float) $t->pengeluaran;
             $marker = '[SIDIKMA BENDAHARA #'.$t->id.']';
-            $existing = $p->table('treasury_transactions')->where('description', 'like', '%'.$marker.'%')->first();
+            $existing = $c['p']->table('treasury_transactions')->where('description', 'like', '%'.$marker.'%')->first();
+
             if (! $type || $amount <= 0) {
-                $a['treasury_skipped']++;
+                $counts['treasury_skipped']++;
                 $status = 'SKIPPED';
             } elseif ($existing) {
-                $a['treasury_existing']++;
+                $counts['treasury_existing']++;
                 $status = 'EXISTING';
             } else {
-                $a['treasury_eligible']++;
+                $counts['treasury_eligible']++;
                 $status = 'ELIGIBLE';
-            }$legacyCategory = $type === 'income' ? $t->jenis_pemasukan_id : $t->jenis_pengeluaran_id;
-            $treasuryRows[] = ['status' => $status, 'payload' => ['foundation_id' => (int) $foundation->id, 'transaction_date' => $t->tanggal, 'transaction_type' => $type, 'category' => $type ? SidikmaFinanceData::treasuryCategory($type, $legacyCategory) : 'other_income', 'description' => trim($t->uraian).' '.$marker, 'amount' => $amount, 'receipt_path' => $this->nullable($t->bukti_transaksi)]];
+            }
+
+            $legacyCategory = $type === 'income' ? $t->jenis_pemasukan_id : $t->jenis_pengeluaran_id;
+            $treasuryRows[] = [
+                'status' => $status,
+                'payload' => [
+                    'foundation_id' => (int) $c['foundation']->id,
+                    'transaction_date' => $t->tanggal,
+                    'transaction_type' => $type,
+                    'category' => $type ? SidikmaFinanceData::treasuryCategory($type, $legacyCategory) : 'other_income',
+                    'description' => trim($t->uraian).' '.$marker,
+                    'amount' => $amount,
+                    'receipt_path' => $this->nullable($t->bukti_transaksi),
+                ],
+            ];
         }
 
-        $a['duplicate_order_groups'] = $payments->whereNotNull('order_id')->groupBy('order_id')->filter(fn ($rows) => $rows->count() > 1)->count();
-        $a['duplicate_order_rows'] = $payments->whereNotNull('order_id')->groupBy('order_id')->map(fn ($rows) => max(0, $rows->count() - 1))->sum();
-        $a['duplicate_tagihan_bulan_groups'] = $payments->groupBy(fn ($row) => $row->tagihan_id.'|'.($row->bulan_id ?? 'NULL'))->filter(fn ($rows) => $rows->count() > 1)->count();
-        $a['duplicate_user_tagihan_groups'] = $payments->groupBy(fn ($row) => $row->user_id.'|'.$row->tagihan_id)->filter(fn ($rows) => $rows->count() > 1)->count();
-        return $a + compact('billRows', 'transactionRows', 'treasuryRows');
+        return compact('counts', 'treasuryRows');
+    }
+
+    /** @return array<string, int> */
+    private function duplicateCounters(Collection $payments): array
+    {
+        return [
+            'duplicate_order_groups' => $payments->whereNotNull('order_id')->groupBy('order_id')->filter(fn ($rows) => $rows->count() > 1)->count(),
+            'duplicate_order_rows' => $payments->whereNotNull('order_id')->groupBy('order_id')->map(fn ($rows) => max(0, $rows->count() - 1))->sum(),
+            'duplicate_tagihan_bulan_groups' => $payments->groupBy(fn ($row) => $row->tagihan_id.'|'.($row->bulan_id ?? 'NULL'))->filter(fn ($rows) => $rows->count() > 1)->count(),
+            'duplicate_user_tagihan_groups' => $payments->groupBy(fn ($row) => $row->user_id.'|'.$row->tagihan_id)->filter(fn ($rows) => $rows->count() > 1)->count(),
+        ];
     }
 
     private function display(array $a, bool $dry): void

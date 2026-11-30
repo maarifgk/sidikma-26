@@ -49,7 +49,10 @@ class EmployeePolicy
 
     public function forceDelete(User $user, Employee $employee): bool
     {
-        return $this->delete($user, $employee) && ! $employee->assignments()->exists();
+        // Permanent deletion is disabled because employee rows are referenced
+        // by attendance, payment, decree, document, membership, assignment,
+        // and audit history. Soft delete is the safe archival mechanism.
+        return false;
     }
 
     public function forceDeleteAny(User $user): bool

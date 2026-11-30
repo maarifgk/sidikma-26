@@ -5,9 +5,10 @@ namespace App\Filament\Resources\Employees\Pages;
 use App\Filament\Pages\EditRecord;
 use App\Filament\Resources\Employees\EmployeeResource;
 use App\Models\EmployeeAssignment;
+use App\Models\School;
 use App\Models\User;
+use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
-use Filament\Actions\ForceDeleteAction;
 use Filament\Actions\RestoreAction;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Hash;
@@ -45,6 +46,36 @@ class EditEmployee extends EditRecord
 
     protected function mutateFormDataBeforeSave(array $data): array
     {
+        $actor = auth()->user();
+        abort_unless($actor instanceof User, 403);
+
+        $schoolId = $data['school_id'] ?? null;
+
+        if (! $actor->isAdminInduk() && blank($schoolId)) {
+            throw ValidationException::withMessages([
+                'school_id' => 'Guru/pegawai Admin Sekolah wajib tetap terhubung ke sekolah yang menjadi kewenangannya.',
+            ]);
+        }
+
+        if (filled($schoolId)) {
+            $school = School::query()
+                ->accessibleTo($actor)
+                ->where('is_active', true)
+                ->find((int) $schoolId);
+
+            if (! $school instanceof School) {
+                throw ValidationException::withMessages([
+                    'school_id' => 'Sekolah/madrasah tidak tersedia atau berada di luar kewenangan Anda.',
+                ]);
+            }
+
+            $data['foundation_id'] = $school->foundation_id;
+        }
+
+        if (! $actor->isAdminInduk()) {
+            unset($data['user_id']);
+        }
+
         $this->positionId = filled($data['position_id'] ?? null)
             ? (int) $data['position_id']
             : null;
@@ -88,13 +119,25 @@ class EditEmployee extends EditRecord
 
             $record->save();
 
-            if ($record->user_id && array_key_exists('email', $data)) {
-                User::query()
-                    ->whereKey($record->user_id)
-                    ->update([
-                        'email' => strtolower(trim((string) $record->email)),
-                        'updated_by' => auth()->id(),
-                    ]);
+            if ($record->user_id) {
+                $connection = $record->getConnectionName() ?: (string) config('database.default');
+                $columns = collect(Schema::connection($connection)->getColumns('users'))
+                    ->filter(fn (array $column): bool => blank($column['generation'] ?? null)
+                        && ! ($column['computed'] ?? false))
+                    ->pluck('name')
+                    ->flip();
+                $accountAttributes = array_intersect_key([
+                    'email' => strtolower(trim((string) $record->email)),
+                    'nuptk' => $record->nuptk ?? '0',
+                    'nama_lengkap' => $record->name,
+                    'updated_by' => auth()->id(),
+                ], $columns->all());
+
+                if ($accountAttributes !== []) {
+                    User::on($connection)
+                        ->whereKey($record->user_id)
+                        ->update($accountAttributes);
+                }
             }
 
             return $record->refresh();
@@ -178,6 +221,7 @@ class EditEmployee extends EditRecord
             ->flip();
 
         $attributes = [
+            'name' => $record->name,
             'nama_lengkap' => $record->name,
             'nuptk' => $record->nuptk ?? '0',
             'email' => $email,
@@ -194,7 +238,13 @@ class EditEmployee extends EditRecord
     {
         return [
             DeleteAction::make(),
-            ForceDeleteAction::make(),
+            Action::make('forceDeleteBlocked')
+                ->label('Hapus permanen')
+                ->icon('heroicon-o-trash')
+                ->color('danger')
+                ->disabled()
+                ->tooltip('Hapus permanen diblokir untuk melindungi presensi, pembayaran, SK, dokumen, dan histori pegawai.')
+                ->visible(fn (): bool => $this->record?->trashed() ?? false),
             RestoreAction::make(),
         ];
     }

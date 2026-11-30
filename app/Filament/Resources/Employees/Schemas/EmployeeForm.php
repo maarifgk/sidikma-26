@@ -203,6 +203,7 @@ class EmployeeForm
                         ->all())
                     ->searchable()
                     ->nullable()
+                    ->required(fn (): bool => ! (auth()->user()?->isAdminInduk() ?? false))
                     ->native(false),
                 DatePicker::make('assignment_start_date')
                     ->label('TMT (Terhitung Mulai Tanggal)')

@@ -4,6 +4,7 @@ namespace App\Filament\Resources\DecreeProposals\Tables;
 
 use App\Models\DecreeProposal;
 use App\Models\User;
+use App\Services\DecreeProposalArchiveService;
 use App\Services\DecreeProposalApprovalService;
 use App\Services\DecreeProposalEditService;
 use App\Services\DecreeProposalRejectionService;
@@ -11,12 +12,14 @@ use App\Services\DecreeProposalStatusService;
 use App\Filament\Resources\DecreeProposals\Schemas\DecreeProposalEditForm;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
+use Filament\Actions\RestoreAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Support\Enums\Width;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -75,6 +78,9 @@ class DecreeProposalsTable
                     ->sortable(),
             ])
             ->filters([
+                TrashedFilter::make()
+                    ->label('Arsip')
+                    ->visible(fn (): bool => auth()->user()?->isAdminInduk() ?? false),
                 SelectFilter::make('status')
                     ->label('Status')
                     ->options(DecreeProposal::statusFilterOptions())
@@ -121,21 +127,72 @@ class DecreeProposalsTable
                             ->close(),
                     ])
                     ->authorize(fn (DecreeProposal $record): bool => auth()->user()?->can('view', $record) ?? false),
-                DeleteAction::make()
-                    ->label('Delete')
-                    ->tooltip('Hapus Pengajuan')
+                DeleteAction::make('delete')
+                    ->label('Hapus Riwayat')
+                    ->tooltip('Hapus Riwayat Pengajuan')
                     ->icon('heroicon-o-trash')
                     ->color('danger')
                     ->button()
                     ->outlined()
-                    ->disabled(fn (DecreeProposal $record): bool => $record->employee_id !== null)
-                    ->tooltip(fn (DecreeProposal $record): string => $record->employee_id !== null
-                        ? 'Proposal lama tidak dapat dihapus karena sudah terhubung dengan data pegawai.'
-                        : 'Hapus Pengajuan')
+                    ->visible(fn (DecreeProposal $record): bool => ! $record->trashed()
+                        && in_array(
+                            $record->status,
+                            DecreeProposal::deletableStatuses(),
+                            true,
+                        ))
                     ->requiresConfirmation()
-                    ->modalHeading('Hapus Usulan SK Baru')
-                    ->modalDescription('Pengajuan akan dipindahkan ke arsip. Data User, Employee, Membership, EmployeeAssignment, dan dokumen tidak akan dihapus.')
+                    ->modalHeading('Hapus Riwayat Pengajuan SK')
+                    ->modalDescription('Apakah Anda yakin ingin menghapus riwayat pengajuan ini? Data guru/pegawai dan akun pengguna tidak akan ikut terhapus.')
+                    ->successNotification(
+                        Notification::make()
+                            ->success()
+                            ->title('Riwayat pengajuan berhasil dihapus.'),
+                    )
                     ->authorize(fn (DecreeProposal $record): bool => auth()->user()?->can('delete', $record) ?? false),
+                DeleteAction::make('archive')
+                    ->label('Arsipkan Riwayat')
+                    ->tooltip('Arsipkan Riwayat Pengajuan')
+                    ->icon('heroicon-o-archive-box')
+                    ->color('warning')
+                    ->button()
+                    ->outlined()
+                    ->visible(fn (DecreeProposal $record): bool => ! $record->trashed()
+                        && in_array(
+                            $record->status,
+                            DecreeProposal::archivableStatuses(),
+                            true,
+                        ))
+                    ->requiresConfirmation()
+                    ->modalHeading('Arsipkan Riwayat Pengajuan SK')
+                    ->modalDescription('Riwayat pengajuan akan dipindahkan ke arsip. Data guru/pegawai, akun pengguna, SK resmi, dan dokumen tidak akan ikut terhapus.')
+                    ->successNotification(
+                        Notification::make()
+                            ->success()
+                            ->title('Riwayat pengajuan berhasil diarsipkan.'),
+                    )
+                    ->authorize(fn (DecreeProposal $record): bool => auth()->user()?->can('archive', $record) ?? false),
+                RestoreAction::make('restore')
+                    ->label('Pulihkan')
+                    ->tooltip('Pulihkan Riwayat Pengajuan')
+                    ->icon('heroicon-o-arrow-uturn-left')
+                    ->color('success')
+                    ->button()
+                    ->visible(fn (DecreeProposal $record): bool => $record->trashed())
+                    ->requiresConfirmation()
+                    ->modalHeading('Pulihkan Riwayat Pengajuan SK')
+                    ->modalDescription('Riwayat hanya dapat dipulihkan jika tidak menimbulkan pengajuan aktif ganda atau konflik identitas.')
+                    ->authorize(fn (DecreeProposal $record): bool => auth()->user()?->can('restore', $record) ?? false)
+                    ->action(function (DecreeProposal $record): void {
+                        $actor = auth()->user();
+                        abort_unless($actor instanceof User, 403);
+
+                        app(DecreeProposalArchiveService::class)->restore($record, $actor);
+
+                        Notification::make()
+                            ->success()
+                            ->title('Riwayat pengajuan berhasil dipulihkan.')
+                            ->send();
+                    }),
             ])
             ->defaultSort('created_at', 'desc')
             ->paginationPageOptions([10, 25, 50, 100])
@@ -152,7 +209,8 @@ class DecreeProposalsTable
             ->color('info')
             ->button()
             ->tooltip('Perbaiki Data Pengajuan')
-            ->visible(fn (DecreeProposal $record): bool => ($detail || auth()->user()?->hasRole(User::ROLE_ADMIN_SEKOLAH_MADRASAH))
+            ->visible(fn (DecreeProposal $record): bool => ! $record->trashed()
+                && ($detail || auth()->user()?->hasRole(User::ROLE_ADMIN_SEKOLAH_MADRASAH))
                 && (auth()->user()?->can('view', $record) ?? false))
             ->disabled(fn (DecreeProposal $record): bool => ! (auth()->user()?->can('edit', $record) ?? false))
             ->authorize(fn (DecreeProposal $record): bool => auth()->user()?->can('edit', $record) ?? false)
@@ -180,7 +238,8 @@ class DecreeProposalsTable
             ->color('success')
             ->button()
             ->tooltip('Simpan dan Setujui Pengajuan')
-            ->visible(fn (DecreeProposal $record): bool => (auth()->user()?->isAdminInduk() ?? false)
+            ->visible(fn (DecreeProposal $record): bool => ! $record->trashed()
+                && (auth()->user()?->isAdminInduk() ?? false)
                 && (auth()->user()?->can('view', $record) ?? false))
             ->disabled(fn (DecreeProposal $record): bool => ($record->employee_id === null
                     && ! in_array($record->status, [
@@ -240,7 +299,8 @@ class DecreeProposalsTable
             ->icon('heroicon-o-x-circle')
             ->color('danger')
             ->button()
-            ->visible(fn (DecreeProposal $record): bool => (auth()->user()?->isAdminInduk() ?? false)
+            ->visible(fn (DecreeProposal $record): bool => ! $record->trashed()
+                && (auth()->user()?->isAdminInduk() ?? false)
                 && (auth()->user()?->can('view', $record) ?? false))
             ->disabled(fn (DecreeProposal $record): bool => ! (auth()->user()?->can('update', $record) ?? false))
             ->tooltip(fn (DecreeProposal $record): string => ! (auth()->user()?->can('update', $record) ?? false)
@@ -277,7 +337,8 @@ class DecreeProposalsTable
             ->icon('heroicon-o-arrow-path')
             ->color('warning')
             ->button()
-            ->visible(fn (DecreeProposal $record): bool => auth()->user()?->isAdminInduk()
+            ->visible(fn (DecreeProposal $record): bool => ! $record->trashed()
+                && auth()->user()?->isAdminInduk()
                 && (auth()->user()?->can('view', $record) ?? false))
             ->authorize(fn (DecreeProposal $record): bool => auth()->user()?->can('updateStatus', $record) ?? false)
             ->schema([
@@ -315,25 +376,27 @@ class DecreeProposalsTable
     private static function editFormData(DecreeProposal $record): array
     {
         $snapshot = is_array($record->legacy_snapshot) ? $record->legacy_snapshot : [];
+        $employee = $record->employee;
+        $assignment = $employee?->currentAssignment;
 
         return [
             'edit_version' => $record->getRawOriginal('updated_at'),
-            'name' => $record->candidate_name ?: ($snapshot['name'] ?? null),
-            'employee_code' => $snapshot['employee_code'] ?? null,
-            'email' => $record->candidate_email ?: ($snapshot['email'] ?? null),
-            'phone' => $record->candidate_phone ?: ($snapshot['phone'] ?? null),
+            'name' => $record->candidate_name ?: ($employee?->name ?: ($snapshot['name'] ?? null)),
+            'employee_code' => $employee?->employee_code ?: ($snapshot['employee_code'] ?? null),
+            'email' => $record->candidate_email ?: ($employee?->email ?: ($snapshot['email'] ?? null)),
+            'phone' => $record->candidate_phone ?: ($employee?->phone ?: ($snapshot['phone'] ?? null)),
             'partner_admin_number' => $record->partner_admin_number,
-            'employment_status' => $snapshot['employment_status'] ?? null,
-            'nip' => $snapshot['nip'] ?? null,
-            'rank' => $snapshot['rank'] ?? null,
-            'grade' => $snapshot['grade'] ?? null,
-            'birth_place' => $snapshot['birth_place'] ?? null,
-            'birth_date' => $snapshot['birth_date'] ?? null,
-            'position_id' => $snapshot['position_id'] ?? null,
-            'assignment_start_date' => $snapshot['assignment_start_date'] ?? null,
-            'last_education' => $snapshot['last_education'] ?? null,
-            'nuptk' => $snapshot['nuptk'] ?? null,
-            'program_study' => $snapshot['program_study'] ?? null,
+            'employment_status' => $employee?->employment_status ?: ($snapshot['employment_status'] ?? null),
+            'nip' => $employee?->nip ?: ($snapshot['nip'] ?? null),
+            'rank' => $employee?->rank ?: ($snapshot['rank'] ?? null),
+            'grade' => $employee?->grade ?: ($snapshot['grade'] ?? null),
+            'birth_place' => $employee?->birth_place ?: ($snapshot['birth_place'] ?? null),
+            'birth_date' => $employee?->birth_date?->format('Y-m-d') ?: ($snapshot['birth_date'] ?? null),
+            'position_id' => $assignment?->employee_position_id ?: ($snapshot['position_id'] ?? null),
+            'assignment_start_date' => $assignment?->start_date?->format('Y-m-d') ?: ($snapshot['assignment_start_date'] ?? null),
+            'last_education' => $employee?->last_education ?: ($snapshot['last_education'] ?? null),
+            'nuptk' => $employee?->nuptk ?: ($snapshot['nuptk'] ?? null),
+            'program_study' => $employee?->program_study ?: ($snapshot['program_study'] ?? null),
             'notes' => $record->initialNotes(),
         ];
     }

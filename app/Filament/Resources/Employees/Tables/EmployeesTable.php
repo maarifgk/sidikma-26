@@ -3,12 +3,11 @@
 namespace App\Filament\Resources\Employees\Tables;
 
 use App\Models\Employee;
+use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
-use Filament\Actions\ForceDeleteAction;
-use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreAction;
 use Filament\Actions\RestoreBulkAction;
 use Filament\Actions\ViewAction;
@@ -19,7 +18,6 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
-use Illuminate\Support\Facades\Storage;
 
 class EmployeesTable
 {
@@ -177,19 +175,17 @@ class EmployeesTable
                 RestoreAction::make()
                     ->iconButton()
                     ->tooltip('Pulihkan'),
-                ForceDeleteAction::make()
+                Action::make('forceDeleteBlocked')
+                    ->label('Hapus permanen')
                     ->iconButton()
-                    ->tooltip('Hapus permanen')
-                    ->after(function (Employee $record): void {
-                        if (filled($record->avatar_path)) {
-                            Storage::disk('public')->delete($record->avatar_path);
-                        }
-                    }),
+                    ->tooltip('Hapus permanen diblokir untuk melindungi presensi, pembayaran, SK, dokumen, dan histori pegawai.')
+                    ->color('danger')
+                    ->disabled()
+                    ->visible(fn (Employee $record): bool => $record->trashed()),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
                     DeleteBulkAction::make(),
-                    ForceDeleteBulkAction::make(),
                     RestoreBulkAction::make(),
                 ]),
             ])

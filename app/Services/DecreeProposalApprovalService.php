@@ -138,7 +138,7 @@ class DecreeProposalApprovalService
      * Check whether a submitted legacy proposal can safely reuse its existing records.
      * This method is read-only and never repairs missing relationships.
      *
-     * @return array{eligible: bool, reasons: array<int, string>, employee: ?Employee, user: ?User, membership: ?Membership, assignment: ?EmployeeAssignment}
+     * @return array{eligible: bool, reasons: array<int, string>, employee: ?Employee, user: ?User, membership: ?Membership, assignment: ?EmployeeAssignment, school_id: ?int, foundation_id: ?int}
      */
     public function legacyEligibility(DecreeProposal $proposal): array
     {
@@ -152,11 +152,17 @@ class DecreeProposalApprovalService
             : null;
         $schoolId = $proposal->candidateSchoolId();
         $foundationId = $proposal->candidateFoundationId();
-        $membership = $user && $foundationId && $schoolId
+
+        if ($employee instanceof Employee) {
+            $schoolId ??= filled($employee->school_id) ? (int) $employee->school_id : null;
+            $foundationId ??= filled($employee->foundation_id) ? (int) $employee->foundation_id : null;
+        }
+
+        $membership = $user && $foundationId !== null && $schoolId !== null
             ? Membership::on($connection)->active()->where('user_id', $user->getKey())
                 ->where('foundation_id', $foundationId)->where('school_id', $schoolId)->first()
             : null;
-        $assignment = $employee && $foundationId && $schoolId
+        $assignment = $employee && $foundationId !== null && $schoolId !== null
             ? EmployeeAssignment::on($connection)->where('employee_id', $employee->getKey())
                 ->where('foundation_id', $foundationId)->where('school_id', $schoolId)
                 ->where('status', EmployeeAssignment::STATUS_ACTIVE)->where('is_primary', true)->first()
@@ -225,6 +231,8 @@ class DecreeProposalApprovalService
             'user' => $user,
             'membership' => $membership,
             'assignment' => $assignment,
+            'school_id' => $schoolId,
+            'foundation_id' => $foundationId,
         ];
     }
 
@@ -235,22 +243,24 @@ class DecreeProposalApprovalService
         $user = $employee?->user_id
             ? User::on($connection)->whereKey($employee->user_id)->lockForUpdate()->first()
             : null;
-        $membership = $user && $proposal->candidateFoundationId() && $proposal->candidateSchoolId()
+        $legacy = $this->legacyEligibility($proposal);
+        $schoolId = $legacy['school_id'];
+        $foundationId = $legacy['foundation_id'];
+        $membership = $user && $foundationId !== null && $schoolId !== null
             ? Membership::on($connection)->active()->where('user_id', $user->getKey())
-                ->where('foundation_id', $proposal->candidateFoundationId())
-                ->where('school_id', $proposal->candidateSchoolId())
+                ->where('foundation_id', $foundationId)
+                ->where('school_id', $schoolId)
                 ->lockForUpdate()->first()
             : null;
-        $assignment = $employee && $proposal->candidateFoundationId() && $proposal->candidateSchoolId()
+        $assignment = $employee && $foundationId !== null && $schoolId !== null
             ? EmployeeAssignment::on($connection)->where('employee_id', $employee->getKey())
-                ->where('foundation_id', $proposal->candidateFoundationId())
-                ->where('school_id', $proposal->candidateSchoolId())
+                ->where('foundation_id', $foundationId)
+                ->where('school_id', $schoolId)
                 ->where('status', EmployeeAssignment::STATUS_ACTIVE)
                 ->where('is_primary', true)
                 ->lockForUpdate()->first()
             : null;
 
-        $legacy = $this->legacyEligibility($proposal);
         if (! $legacy['eligible'] || ! $employee || ! $user || ! $membership || ! $assignment) {
             throw ValidationException::withMessages([
                 'employee_id' => implode(' ', $legacy['reasons']),

@@ -46,10 +46,10 @@ class DecreeProposalEditForm
                 ->visible(fn (Get $get): bool => Employee::isPnsStatus($get('employment_status'))),
             TextInput::make('birth_place')->label('Tempat Lahir')->required()->maxLength(100),
             DatePicker::make('birth_date')->label('Tanggal Lahir')->required()->maxDate(now()),
-            Select::make('position_id')->label('Ketugasan')->required()->searchable()->preload()->native(false)
+            Select::make('position_id')->label('Ketugasan')->nullable()->searchable()->preload()->native(false)
                 ->options(fn (): array => EmployeePosition::query()->where('is_active', true)
                     ->orderBy('name')->pluck('name', 'id')->all()),
-            DatePicker::make('assignment_start_date')->label('TMT Pertama')->required(),
+            DatePicker::make('assignment_start_date')->label('TMT Pertama')->nullable(),
             TextInput::make('last_education')->label('Pendidikan Terakhir, Tahun Lulus')->required()->maxLength(100),
             TextInput::make('nuptk')->label('NUPTK/NPK')->nullable()->maxLength(30)
                 ->regex('/^[A-Z0-9._\/-]+$/i'),

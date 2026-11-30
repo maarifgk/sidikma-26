@@ -16,10 +16,10 @@ use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
-use Filament\Actions\ForceDeleteAction;
 use Filament\Actions\RestoreAction;
 use Filament\Actions\ViewAction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -260,7 +260,7 @@ class EmployeeResourceTest extends TestCase
         $this->assertDatabaseCount('employees', 0);
     }
 
-    public function test_employee_can_be_soft_deleted_restored_and_force_deleted(): void
+    public function test_employee_can_be_soft_deleted_and_restored_but_not_force_deleted(): void
     {
         $employee = Employee::factory()->create();
 
@@ -278,11 +278,8 @@ class EmployeeResourceTest extends TestCase
 
         $employee->delete();
 
-        Livewire::test(EditEmployee::class, ['record' => $employee->getRouteKey()])
-            ->callAction(ForceDeleteAction::class)
-            ->assertHasNoActionErrors();
-
-        $this->assertDatabaseMissing('employees', ['id' => $employee->getKey()]);
+        $this->assertFalse(Gate::allows('forceDelete', $employee));
+        $this->assertNotNull(Employee::withTrashed()->find($employee->getKey()));
     }
 
     public function test_school_admin_uses_employee_resource_from_operational_panel_only(): void

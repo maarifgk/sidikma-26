@@ -37,7 +37,7 @@ class DecreeProposalEditService
             }
 
             $this->validateReplacementDocuments($data);
-            $normalized = $this->normalize($data);
+            $normalized = $this->normalize($data, $locked);
             $this->validateConflicts($locked, $normalized);
 
             $snapshot = is_array($locked->legacy_snapshot) ? $locked->legacy_snapshot : [];
@@ -140,36 +140,66 @@ class DecreeProposalEditService
     }
 
     /** @param array<string, mixed> $data @return array<string, mixed> */
-    private function normalize(array $data): array
+    private function normalize(array $data, DecreeProposal $proposal): array
     {
-        $status = (string) ($data['employment_status'] ?? '');
+        $existing = $this->existingValues($proposal);
+        $status = (string) ($data['employment_status'] ?? $existing['employment_status'] ?? '');
         $pns = Employee::isPnsStatus($status);
-        $position = EmployeePosition::on('sidikma_induk')->whereKey($data['position_id'] ?? null)
-            ->where('is_active', true)->first();
+        $positionId = $data['position_id'] ?? $existing['position_id'];
+        $position = filled($positionId)
+            ? EmployeePosition::on('sidikma_induk')->whereKey($positionId)->where('is_active', true)->first()
+            : null;
 
-        if (! $position instanceof EmployeePosition) {
+        if (filled($positionId) && ! $position instanceof EmployeePosition) {
             throw ValidationException::withMessages(['position_id' => 'Ketugasan tidak aktif atau tidak ditemukan.']);
         }
 
         return [
-            'name' => trim((string) ($data['name'] ?? '')),
-            'email' => strtolower(trim((string) ($data['email'] ?? ''))),
-            'phone' => trim((string) ($data['phone'] ?? '')),
-            'employee_code' => strtoupper(trim((string) ($data['employee_code'] ?? ''))),
+            'name' => trim((string) ($data['name'] ?? $existing['name'] ?? '')),
+            'email' => strtolower(trim((string) ($data['email'] ?? $existing['email'] ?? ''))),
+            'phone' => trim((string) ($data['phone'] ?? $existing['phone'] ?? '')),
+            'employee_code' => strtoupper(trim((string) ($data['employee_code'] ?? $existing['employee_code'] ?? ''))),
             'partner_admin_number' => filled($data['partner_admin_number'] ?? null) ? trim((string) $data['partner_admin_number']) : null,
             'employment_status' => $status,
-            'nip' => $pns ? (filled($data['nip'] ?? null) ? trim((string) $data['nip']) : null) : null,
-            'rank' => $pns ? ($data['rank'] ?? null) : null,
-            'grade' => $pns ? ($data['grade'] ?? null) : null,
-            'birth_place' => trim((string) ($data['birth_place'] ?? '')),
-            'birth_date' => $data['birth_date'] ?? null,
-            'position_id' => $position->getKey(),
-            'position_name' => $position->name,
-            'assignment_start_date' => $data['assignment_start_date'] ?? null,
-            'last_education' => trim((string) ($data['last_education'] ?? '')),
-            'nuptk' => filled($data['nuptk'] ?? null) ? strtoupper(trim((string) $data['nuptk'])) : null,
-            'program_study' => trim((string) ($data['program_study'] ?? '')),
+            'nip' => $pns ? (filled($data['nip'] ?? null) ? trim((string) $data['nip']) : ($existing['nip'] ?? null)) : null,
+            'rank' => $pns ? ($data['rank'] ?? $existing['rank'] ?? null) : null,
+            'grade' => $pns ? ($data['grade'] ?? $existing['grade'] ?? null) : null,
+            'birth_place' => trim((string) ($data['birth_place'] ?? $existing['birth_place'] ?? '')),
+            'birth_date' => $data['birth_date'] ?? $existing['birth_date'] ?? null,
+            'position_id' => $position?->getKey() ?? $existing['position_id'],
+            'position_name' => $position?->name ?? $existing['position_name'],
+            'assignment_start_date' => $data['assignment_start_date'] ?? $existing['assignment_start_date'] ?? null,
+            'last_education' => trim((string) ($data['last_education'] ?? $existing['last_education'] ?? '')),
+            'nuptk' => filled($data['nuptk'] ?? null) ? strtoupper(trim((string) $data['nuptk'])) : ($existing['nuptk'] ?? null),
+            'program_study' => trim((string) ($data['program_study'] ?? $existing['program_study'] ?? '')),
             'notes' => filled($data['notes'] ?? null) ? trim((string) $data['notes']) : null,
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function existingValues(DecreeProposal $proposal): array
+    {
+        $snapshot = is_array($proposal->legacy_snapshot) ? $proposal->legacy_snapshot : [];
+        $employee = $proposal->employee;
+        $assignment = $employee?->currentAssignment;
+
+        return [
+            'name' => $proposal->candidate_name ?: ($employee?->name ?: ($snapshot['name'] ?? null)),
+            'email' => $proposal->candidate_email ?: ($employee?->email ?: ($snapshot['email'] ?? null)),
+            'phone' => $proposal->candidate_phone ?: ($employee?->phone ?: ($snapshot['phone'] ?? null)),
+            'employee_code' => $employee?->employee_code ?: ($snapshot['employee_code'] ?? null),
+            'employment_status' => $employee?->employment_status ?: ($snapshot['employment_status'] ?? null),
+            'nip' => $employee?->nip ?: ($snapshot['nip'] ?? null),
+            'rank' => $employee?->rank ?: ($snapshot['rank'] ?? null),
+            'grade' => $employee?->grade ?: ($snapshot['grade'] ?? null),
+            'birth_place' => $employee?->birth_place ?: ($snapshot['birth_place'] ?? null),
+            'birth_date' => $employee?->birth_date?->format('Y-m-d') ?: ($snapshot['birth_date'] ?? null),
+            'position_id' => $assignment?->employee_position_id ?: ($snapshot['position_id'] ?? null),
+            'position_name' => $assignment?->position?->name ?: ($snapshot['position_name'] ?? null),
+            'assignment_start_date' => $assignment?->start_date?->format('Y-m-d') ?: ($snapshot['assignment_start_date'] ?? null),
+            'last_education' => $employee?->last_education ?: ($snapshot['last_education'] ?? null),
+            'nuptk' => $employee?->nuptk ?: ($snapshot['nuptk'] ?? null),
+            'program_study' => $employee?->program_study ?: ($snapshot['program_study'] ?? null),
         ];
     }
 
@@ -184,8 +214,8 @@ class DecreeProposalEditService
             'employment_status' => ['required', 'string'],
             'birth_place' => ['required', 'string', 'max:100'],
             'birth_date' => ['required', 'date', 'before_or_equal:today'],
-            'position_id' => ['required'],
-            'assignment_start_date' => ['required', 'date'],
+            'position_id' => ['nullable'],
+            'assignment_start_date' => ['nullable', 'date'],
             'last_education' => ['required', 'string', 'max:100'],
             'program_study' => ['required', 'string', 'max:150'],
             'nuptk' => ['nullable', 'string', 'max:30', 'regex:/^[A-Z0-9._\/-]+$/i'],

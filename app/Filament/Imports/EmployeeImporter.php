@@ -4,14 +4,17 @@ namespace App\Filament\Imports;
 
 use App\Models\Employee;
 use App\Models\Foundation;
+use App\Models\School;
 use App\Models\User;
 use App\Support\SidikmaEmployeeData;
 use Filament\Actions\Imports\ImportColumn;
 use Filament\Actions\Imports\Importer;
 use Filament\Actions\Imports\Models\Import;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Schema as DatabaseSchema;
 use Illuminate\Support\Number;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class EmployeeImporter extends Importer
 {
@@ -214,6 +217,56 @@ class EmployeeImporter extends Importer
         abort_unless(auth()->user()?->isAdminInduk(), 403);
 
         Gate::authorize('update', $this->record);
+    }
+
+    protected function beforeSave(): void
+    {
+        $actor = auth()->user();
+        abort_unless($actor instanceof User, 403);
+
+        if (blank($this->data['school'] ?? null)) {
+            return;
+        }
+
+        $school = School::query()
+            ->accessibleTo($actor)
+            ->where('is_active', true)
+            ->where('npsn', trim((string) $this->data['school']))
+            ->first();
+
+        if (! $school instanceof School) {
+            throw ValidationException::withMessages([
+                'school' => 'Sekolah/madrasah tidak ditemukan, tidak aktif, atau berada di luar kewenangan Anda.',
+            ]);
+        }
+
+        // Resolve organization before Employee::saving so the model invariant
+        // cannot be bypassed by ImportColumn relationship persistence.
+        $this->record->school_id = $school->getKey();
+        $this->record->foundation_id = $school->foundation_id;
+    }
+
+    protected function afterSave(): void
+    {
+        if (! $this->record?->user_id) {
+            return;
+        }
+
+        $connection = $this->record->getConnectionName() ?: (string) config('database.default');
+        $columns = collect(DatabaseSchema::connection($connection)->getColumns('users'))
+            ->filter(fn (array $column): bool => blank($column['generation'] ?? null)
+                && ! ($column['computed'] ?? false))
+            ->pluck('name')
+            ->flip();
+        $attributes = array_intersect_key([
+            'nuptk' => $this->record->nuptk ?? '0',
+        ], $columns->all());
+
+        if ($attributes !== []) {
+            User::on($connection)
+                ->whereKey($this->record->user_id)
+                ->update($attributes);
+        }
     }
 
     /**

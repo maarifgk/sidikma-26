@@ -54,13 +54,28 @@ class DecreeProposalPolicy
 
     public function delete(User $user, DecreeProposal $decreeProposal): bool
     {
-        return $user->can('approval.delete')
+        return ! $decreeProposal->trashed()
+            && $user->isAdminInduk()
+            && $user->can('approval.delete')
+            && in_array($decreeProposal->status, DecreeProposal::deletableStatuses(), true)
+            && $this->canAccessProposal($user, $decreeProposal);
+    }
+
+    public function archive(User $user, DecreeProposal $decreeProposal): bool
+    {
+        return ! $decreeProposal->trashed()
+            && $user->isAdminInduk()
+            && $user->can('approval.delete')
+            && in_array($decreeProposal->status, DecreeProposal::archivableStatuses(), true)
             && $this->canAccessProposal($user, $decreeProposal);
     }
 
     public function restore(User $user, DecreeProposal $decreeProposal): bool
     {
-        return $user->can('approval.delete')
+        return $decreeProposal->trashed()
+            && $user->isAdminInduk()
+            && $user->can('approval.delete')
+            && array_key_exists($decreeProposal->status, DecreeProposal::statusOptions())
             && $this->canAccessProposal($user, $decreeProposal);
     }
 

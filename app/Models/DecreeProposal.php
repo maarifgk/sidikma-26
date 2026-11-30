@@ -169,6 +169,25 @@ class DecreeProposal extends Model
         ];
     }
 
+    /** @return array<int, string> */
+    public static function deletableStatuses(): array
+    {
+        return [
+            self::STATUS_SUBMITTED,
+            self::STATUS_REJECTED,
+            self::STATUS_REVISION,
+        ];
+    }
+
+    /** @return array<int, string> */
+    public static function archivableStatuses(): array
+    {
+        return [
+            self::STATUS_APPROVED,
+            self::STATUS_COMPLETED,
+        ];
+    }
+
     public function isHistoricalLegacy(): bool
     {
         return filled($this->legacy_proposal_id);

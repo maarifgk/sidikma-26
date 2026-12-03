@@ -115,21 +115,26 @@ class AdminPanelProvider extends PanelProvider
                 'ABOUT' => NavigationGroup::make('Pengaturan'),
             ])
             ->navigationItems([
-                NavigationItem::make('Dashboard SK Yayasan')
+                NavigationItem::make('SK Yayasan')
                     ->group('SK Yayasan')
                     ->icon('heroicon-o-document-text')
                     ->sort(1)
                     ->url(fn (): string => FoundationSkDashboard::getUrl(panel: 'admin', isAbsolute: false))
-                    ->visible(fn (): bool => auth()->user()?->isAdminInduk() || (auth()->user()?->can('sk-yayasan.view') ?? false)),
-                NavigationItem::make('Template SK')->group('SK Yayasan')->sort(2)
-                    ->url(fn (): string => FoundationSkTemplateResource::getUrl('index', panel: 'admin', isAbsolute: false))
-                    ->visible(fn (): bool => auth()->user()?->isAdminInduk() || (auth()->user()?->can('sk-yayasan.view') ?? false)),
-                NavigationItem::make('Pengaturan Nomor SK Yayasan')->group('SK Yayasan')->sort(3)
-                    ->url(fn (): string => \App\Filament\Resources\FoundationSkNumberSettings\FoundationSkNumberSettingResource::getUrl('index', panel: 'admin', isAbsolute: false))
-                    ->visible(fn (): bool => auth()->user()?->isAdminInduk() && auth()->user()->can('sk-yayasan.manage')),
-                NavigationItem::make('Generate SK Yayasan')->group('SK Yayasan')->sort(4)
-                    ->url(fn (): string => FoundationSkGenerate::getUrl(panel: 'admin', isAbsolute: false))
-                    ->visible(fn (): bool => auth()->user()?->isAdminInduk() && auth()->user()->can('sk-yayasan.manage')),
+                    ->visible(fn (): bool => auth()->user()?->isAdminInduk() || (auth()->user()?->can('sk-yayasan.view') ?? false))
+                    ->childItems([
+                        NavigationItem::make('Dashboard SK Yayasan')
+                            ->url(fn (): string => FoundationSkDashboard::getUrl(panel: 'admin', isAbsolute: false))
+                            ->visible(fn (): bool => auth()->user()?->isAdminInduk() || (auth()->user()?->can('sk-yayasan.view') ?? false)),
+                        NavigationItem::make('Template SK')
+                            ->url(fn (): string => FoundationSkTemplateResource::getUrl('index', panel: 'admin', isAbsolute: false))
+                            ->visible(fn (): bool => auth()->user()?->isAdminInduk() || (auth()->user()?->can('sk-yayasan.view') ?? false)),
+                        NavigationItem::make('Pengaturan Nomor SK Yayasan')
+                            ->url(fn (): string => \App\Filament\Resources\FoundationSkNumberSettings\FoundationSkNumberSettingResource::getUrl('index', panel: 'admin', isAbsolute: false))
+                            ->visible(fn (): bool => auth()->user()?->isAdminInduk() && auth()->user()->can('sk-yayasan.manage')),
+                        NavigationItem::make('Generate SK Yayasan')
+                            ->url(fn (): string => FoundationSkGenerate::getUrl(panel: 'admin', isAbsolute: false))
+                            ->visible(fn (): bool => auth()->user()?->isAdminInduk() && auth()->user()->can('sk-yayasan.manage')),
+                    ]),
                 NavigationItem::make('SK Yayasan')
                     ->group('HOMES')
                     ->icon('heroicon-o-document-text')

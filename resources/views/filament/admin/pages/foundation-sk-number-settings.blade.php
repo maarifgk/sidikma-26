@@ -1,8 +1,15 @@
 <x-filament-panels::page>
-    <div class="space-y-6">
-        <div id="number-placeholders" class="rounded-xl border border-primary-200 bg-primary-50 p-5 text-sm text-gray-700 dark:border-primary-800 dark:bg-primary-950 dark:text-gray-200">
+    <div class="sk-number-page">
+        <style>
+            .sk-number-page{display:grid;gap:1rem}.sk-number-page .sk-panel{border:1px solid #e2e8f0;border-radius:1rem;background:#fff;box-shadow:0 4px 16px rgba(15,23,42,.06)}.sk-number-page .sk-hero{padding:1.25rem 1.35rem;background:linear-gradient(135deg,#ecfdf5,#f8fafc 70%);border-color:#bbf7d0}.sk-number-page .sk-hero h2{margin:0;color:#064e3b;font-size:1.15rem;font-weight:750}.sk-number-page .sk-hero p{margin:.35rem 0 0;color:#64748b;font-size:.88rem}.sk-number-page .sk-help{padding:1rem 1.25rem}.sk-number-page .sk-help h2{margin:0 0 .65rem;color:#0f766e;font-size:.9rem;font-weight:700}.sk-number-page .sk-help-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem 1.5rem;color:#475569;font-size:.8rem}.sk-number-page .sk-help-grid code{padding:.15rem .35rem;border-radius:.35rem;background:#dcfce7;color:#047857;font-size:.76rem}.sk-number-page .sk-table-panel{overflow:hidden}.sk-number-page .sk-table-wrap{overflow-x:auto}.sk-number-page table{min-width:1550px}.sk-number-page thead{background:#f8fafc}.sk-number-page th{padding:.8rem 1rem;color:#64748b;font-size:.68rem;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}.sk-number-page td{padding:.85rem 1rem;border-top:1px solid #f1f5f9;vertical-align:top}.sk-number-page input,.sk-number-page select{border-radius:.55rem!important;border-color:#cbd5e1!important}.sk-number-page .sk-footer{display:flex;justify-content:flex-end;gap:.65rem;padding:1rem 1.25rem}.dark .sk-number-page .sk-panel{border-color:#334155;background:#0f172a}.dark .sk-number-page .sk-hero{background:linear-gradient(135deg,#064e3b,#0f172a);border-color:#166534}.dark .sk-number-page .sk-hero h2{color:#d1fae5}.dark .sk-number-page .sk-hero p{color:#94a3b8}.dark .sk-number-page thead{background:#111827}.dark .sk-number-page td{border-color:#1e293b}@media(max-width:700px){.sk-number-page .sk-help-grid{grid-template-columns:1fr}.sk-number-page .sk-footer{flex-direction:column}.sk-number-page .sk-footer>*{width:100%}}
+        </style>
+        <section class="sk-panel sk-hero">
+            <h2>Pengaturan Nomor SK Yayasan</h2>
+            <p>Atur rentang nomor, format teks, periode perpanjangan, serta sasaran sekolah dan guru yang dapat menggunakan nomor SK.</p>
+        </section>
+        <div id="number-placeholders" class="sk-panel sk-help">
             <h2 class="mb-3 text-lg font-semibold">Placeholder Nomor</h2>
-            <div class="grid gap-2 md:grid-cols-2">
+            <div class="sk-help-grid">
                 <div><code>@{{nomor_urut}}</code> — Nomor urut dengan nol di depan sesuai digit</div>
                 <div><code>@{{nomor_urut_raw}}</code> — Nomor urut tanpa nol di depan</div>
                 <div><code>@{{teks_nomor_sk}}</code> — Teks nomor SK yayasan saat generate</div>
@@ -14,7 +21,9 @@
         </div>
 
         <form wire:submit="saveSettings" class="space-y-5">
-            <div class="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-900">
+            <div class="sk-panel sk-table-panel">
+                <div class="border-b border-gray-200 px-5 py-4 dark:border-gray-700"><h3 class="text-base font-semibold text-gray-900 dark:text-white">Rentang nomor berdasarkan periode</h3><p class="mt-1 text-xs text-gray-500">Periode otomatis tersedia untuk Januari dan Juli setiap tahun.</p></div>
+                <div class="sk-table-wrap">
                 <table class="w-full min-w-[1550px] text-left text-sm">
                     <thead class="border-b border-gray-200 bg-gray-50 text-xs uppercase text-gray-600 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">
                         <tr><th class="w-48 px-4 py-3">Periode</th><th class="min-w-[360px] px-4 py-3">Format Nomor SK</th><th class="w-28 px-4 py-3">Digit</th><th class="w-32 px-4 py-3">Nomor Mulai</th><th class="w-32 px-4 py-3">Nomor Akhir</th><th class="w-40 px-4 py-3">Nomor Berikutnya</th><th class="min-w-[220px] px-4 py-3">Teks Nomor</th><th class="min-w-[230px] px-4 py-3">Sekolah</th><th class="min-w-[280px] px-4 py-3">Guru/Pegawai Khusus</th><th class="w-24 px-4 py-3">Aktif</th></tr>
@@ -37,10 +46,10 @@
                             <tr><td colspan="10" class="px-4 py-8 text-center text-gray-500">Belum ada pengaturan nomor SK.</td></tr>
                         @endforelse
                     </tbody>
-                </table>
+                </table></div>
             </div>
             @error('settings')<p class="text-sm text-danger-600">{{ $message }}</p>@enderror
-            <div class="flex flex-wrap justify-end gap-3">
+            <div class="sk-footer">
                 <x-filament::button color="gray" tag="a" :href="\App\Filament\Resources\FoundationSkTemplates\FoundationSkTemplateResource::getUrl('index', panel: 'admin', isAbsolute: false)">Kembali</x-filament::button>
                 <x-filament::button type="submit">Simpan Pengaturan</x-filament::button>
             </div>

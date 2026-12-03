@@ -35,15 +35,15 @@ class ListFoundationSkNumberSettings extends ListRecords
             return [
                 'id' => $setting?->getKey(),
                 'periode' => $periode,
-                'nomor_pattern' => $setting->nomor_pattern ?? '',
-                'digit_nomor' => $setting->digit_nomor ?? 4,
-                'nomor_awal' => $setting->nomor_awal ?? 1,
-                'nomor_akhir' => $setting->nomor_akhir,
-                'nomor_berikutnya' => $setting->nomor_berikutnya ?? 1,
-                'nomor_text' => $setting->nomor_text ?? '',
-                'school_ids' => array_map('intval', $setting->school_ids ?? []),
-                'user_ids' => array_map('intval', $setting->user_ids ?? []),
-                'is_active' => (bool) ($setting->is_active ?? false),
+                'nomor_pattern' => $setting?->nomor_pattern ?? '',
+                'digit_nomor' => $setting?->digit_nomor ?? 4,
+                'nomor_awal' => $setting?->nomor_awal ?? 1,
+                'nomor_akhir' => $setting?->nomor_akhir,
+                'nomor_berikutnya' => $setting?->nomor_berikutnya ?? 1,
+                'nomor_text' => $setting?->nomor_text ?? '',
+                'school_ids' => array_map('intval', $setting?->school_ids ?? []),
+                'user_ids' => array_map('intval', $setting?->user_ids ?? []),
+                'is_active' => (bool) ($setting?->is_active ?? false),
             ];
         })->values()->all();
         $this->schoolOptions = School::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id')->all();

@@ -6,6 +6,7 @@ use App\Models\{FoundationSkTemplate, User};
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Barryvdh\DomPDF\Facade\Pdf;
 
 class FoundationSkPdfService
 {
@@ -53,8 +54,9 @@ class FoundationSkPdfService
 
     public function pdf(FoundationSkTemplate $template, ?User $user = null, array $values = []): string
     {
-        $text = preg_replace('/\s+/', ' ', trim(strip_tags($this->renderHtml($template, $user, $values))));
-        return $this->minimalPdf(Str::limit($text, 3000, ''));
+        return Pdf::loadHTML($this->renderHtml($template, $user, $values))
+            ->setPaper(strtolower((string) ($template->paper_size ?: 'A4')), $template->orientation === 'landscape' ? 'landscape' : 'portrait')
+            ->output();
     }
 
     private function renderLegacy(FoundationSkTemplate $template, ?User $user, array $values): string

@@ -13,6 +13,7 @@ use App\Filament\Admin\Pages\DecreeDashboard;
 use App\Filament\Admin\Pages\EditPaymentInfo;
 use App\Filament\Admin\Pages\FoundationDecrees;
 use App\Filament\Admin\Pages\FoundationSkDashboard;
+use App\Filament\Admin\Pages\FoundationSkGenerate;
 use App\Filament\Admin\Pages\InstitutionProfile;
 use App\Filament\Admin\Pages\PaymentPage;
 use App\Filament\Auth\Pages\IntegratedLogin;
@@ -123,6 +124,12 @@ class AdminPanelProvider extends PanelProvider
                 NavigationItem::make('Template SK')->group('SK Yayasan')->sort(2)
                     ->url(fn (): string => FoundationSkTemplateResource::getUrl('index', panel: 'admin', isAbsolute: false))
                     ->visible(fn (): bool => auth()->user()?->isAdminInduk() || (auth()->user()?->can('sk-yayasan.view') ?? false)),
+                NavigationItem::make('Pengaturan Nomor SK Yayasan')->group('SK Yayasan')->sort(3)
+                    ->url(fn (): string => \App\Filament\Resources\FoundationSkNumberSettings\FoundationSkNumberSettingResource::getUrl('index', panel: 'admin', isAbsolute: false))
+                    ->visible(fn (): bool => auth()->user()?->isAdminInduk() && auth()->user()->can('sk-yayasan.manage')),
+                NavigationItem::make('Generate SK Yayasan')->group('SK Yayasan')->sort(4)
+                    ->url(fn (): string => FoundationSkGenerate::getUrl(panel: 'admin', isAbsolute: false))
+                    ->visible(fn (): bool => auth()->user()?->isAdminInduk() && auth()->user()->can('sk-yayasan.manage')),
                 NavigationItem::make('SK Yayasan')
                     ->group('HOMES')
                     ->icon('heroicon-o-document-text')
@@ -384,6 +391,7 @@ class AdminPanelProvider extends PanelProvider
             ->pages([
                 DecreeDashboard::class,
                 FoundationSkDashboard::class,
+                FoundationSkGenerate::class,
                 ApplicationSettings::class,
                 AttendanceDashboard::class,
                 AttendanceLeaveRequests::class,

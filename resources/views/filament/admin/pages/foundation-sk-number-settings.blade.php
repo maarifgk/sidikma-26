@@ -15,9 +15,9 @@
 
         <form wire:submit="saveSettings" class="space-y-5">
             <div class="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-900">
-                <table class="w-full min-w-[1050px] text-left text-sm">
+                <table class="w-full min-w-[1550px] text-left text-sm">
                     <thead class="border-b border-gray-200 bg-gray-50 text-xs uppercase text-gray-600 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">
-                        <tr><th class="w-48 px-4 py-3">Periode</th><th class="min-w-[360px] px-4 py-3">Format Nomor SK</th><th class="w-28 px-4 py-3">Digit</th><th class="w-32 px-4 py-3">Nomor Awal</th><th class="w-40 px-4 py-3">Nomor Berikutnya</th><th class="w-24 px-4 py-3">Aktif</th></tr>
+                        <tr><th class="w-48 px-4 py-3">Periode</th><th class="min-w-[360px] px-4 py-3">Format Nomor SK</th><th class="w-28 px-4 py-3">Digit</th><th class="w-32 px-4 py-3">Nomor Mulai</th><th class="w-32 px-4 py-3">Nomor Akhir</th><th class="w-40 px-4 py-3">Nomor Berikutnya</th><th class="min-w-[220px] px-4 py-3">Teks Nomor</th><th class="min-w-[230px] px-4 py-3">Sekolah</th><th class="min-w-[280px] px-4 py-3">Guru/Pegawai Khusus</th><th class="w-24 px-4 py-3">Aktif</th></tr>
                     </thead>
                     <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
                         @forelse ($settings as $index => $row)
@@ -26,11 +26,15 @@
                                 <td class="px-4 py-3 align-top"><input wire:model="settings.{{ $index }}.nomor_pattern" class="fi-input w-full"><p class="mt-2 text-xs text-gray-500">Contoh: @{{nomor_urut}}/@{{teks_nomor_sk}}/@{{periode}}/@{{tahun}}</p></td>
                                 <td class="px-4 py-3 align-top"><input type="number" wire:model="settings.{{ $index }}.digit_nomor" class="fi-input w-full"></td>
                                 <td class="px-4 py-3 align-top"><input type="number" wire:model="settings.{{ $index }}.nomor_awal" class="fi-input w-full"></td>
+                                <td class="px-4 py-3 align-top"><input type="number" wire:model="settings.{{ $index }}.nomor_akhir" class="fi-input w-full" placeholder="Tanpa batas"></td>
                                 <td class="px-4 py-3 align-top"><input type="number" wire:model="settings.{{ $index }}.nomor_berikutnya" class="fi-input w-full"> @error("settings.{$index}.nomor_berikutnya")<p class="mt-1 text-xs text-danger-600">{{ $message }}</p>@enderror</td>
+                                <td class="px-4 py-3 align-top"><input wire:model="settings.{{ $index }}.nomor_text" class="fi-input w-full" placeholder="Contoh: SK Yayasan"></td>
+                                <td class="px-4 py-3 align-top"><select wire:model="settings.{{ $index }}.school_ids" multiple class="fi-input min-h-24 w-full"><option value="">Semua sekolah</option>@foreach ($schoolOptions as $id => $name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select><p class="mt-1 text-xs text-gray-500">Kosong = semua sekolah.</p></td>
+                                <td class="px-4 py-3 align-top"><select wire:model="settings.{{ $index }}.user_ids" multiple class="fi-input min-h-24 w-full"><option value="">Semua guru/pegawai</option>@foreach ($userOptions as $id => $name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select><p class="mt-1 text-xs text-gray-500">Jika diisi, hanya guru/pegawai ini yang boleh memakai rentang.</p></td>
                                 <td class="px-4 py-3 align-top text-center"><input type="checkbox" wire:model="settings.{{ $index }}.is_active" class="fi-checkbox"></td>
                             </tr>
                         @empty
-                            <tr><td colspan="6" class="px-4 py-8 text-center text-gray-500">Belum ada pengaturan nomor SK.</td></tr>
+                            <tr><td colspan="10" class="px-4 py-8 text-center text-gray-500">Belum ada pengaturan nomor SK.</td></tr>
                         @endforelse
                     </tbody>
                 </table>

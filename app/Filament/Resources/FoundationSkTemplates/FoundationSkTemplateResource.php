@@ -10,6 +10,7 @@ use Filament\Schemas\Components\{Grid, Section, View};
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Support\Str;
 use UnitEnum;
 
 class FoundationSkTemplateResource extends Resource
@@ -178,6 +179,25 @@ class FoundationSkTemplateResource extends Resource
                 ActionGroup::make([
                     Action::make('preview')->label('Preview')->icon('heroicon-o-eye')->url(fn (FoundationSkTemplate $record): string => route('foundation-sk.templates.preview', ['template' => $record->getKey()]))->openUrlInNewTab(),
                     Action::make('generate')->label('Generate PDF')->icon('heroicon-o-document-arrow-down')->visible(fn (): bool => static::canCreate())->modalHeading('Generate PDF SK')->modalContent(fn (FoundationSkTemplate $record) => view('filament.foundation-sk.generate-template', ['template' => $record]))->modalSubmitAction(false),
+                    Action::make('duplicate')
+                        ->label('Duplikat')
+                        ->icon('heroicon-o-document-duplicate')
+                        ->visible(fn (): bool => static::canCreate())
+                        ->action(function (FoundationSkTemplate $record): void {
+                            $copy = $record->replicate(['slug', 'name', 'created_by', 'updated_by']);
+                            $copy->name = 'Salinan '.$record->name;
+                            $baseSlug = Str::slug($copy->name ?: 'template-sk');
+                            $slug = $baseSlug;
+                            $counter = 2;
+                            while (FoundationSkTemplate::query()->where('slug', $slug)->exists()) {
+                                $slug = $baseSlug.'-'.$counter++;
+                            }
+                            $copy->slug = $slug;
+                            $copy->created_by = auth()->id();
+                            $copy->updated_by = auth()->id();
+                            $copy->save();
+                        })
+                        ->successNotificationTitle('Template berhasil diduplikat'),
                     Action::make('toggle')->label(fn (FoundationSkTemplate $record): string => $record->is_active ? 'Nonaktifkan' : 'Aktifkan')->icon('heroicon-o-power')->visible(fn (): bool => static::canCreate())->action(fn (FoundationSkTemplate $record) => $record->update(['is_active' => ! $record->is_active])),
                     EditAction::make()->label('Edit'),
                     DeleteAction::make()->label('Hapus'),

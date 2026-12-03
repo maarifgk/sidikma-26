@@ -42,6 +42,12 @@ class FoundationSkGenerate extends Page
             'schoolOptions' => School::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id'),
             'userOptions' => $this->userOptions(),
             'selectedSetting' => $this->selectedSetting(),
+            'history' => FoundationSkDocument::query()
+                ->with(['user.employee.school', 'template'])
+                ->where('source_type', 'generated')
+                ->latest('created_at')
+                ->limit(200)
+                ->get(),
         ];
     }
 

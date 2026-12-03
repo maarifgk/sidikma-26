@@ -20,6 +20,17 @@
             @media(max-width:1100px){.sk-number-page tbody tr{grid-template-columns:repeat(3,minmax(0,1fr))}}
             @media(max-width:700px){.sk-number-page tbody tr{grid-template-columns:repeat(2,minmax(0,1fr));padding:.9rem}.sk-number-page tbody td:nth-child(1),.sk-number-page tbody td:nth-child(2),.sk-number-page tbody td:nth-child(8),.sk-number-page tbody td:nth-child(9){grid-column:1/-1}}
             @media(max-width:480px){.sk-number-page tbody tr{grid-template-columns:1fr}.sk-number-page tbody td{grid-column:1/-1!important}}
+            /* Pola tabel standar Master Data: ringkas, sejajar, dan scroll hanya di dalam tabel. */
+            .sk-number-page table{display:table;width:max-content;min-width:100%;border-collapse:collapse;border-spacing:0}
+            .sk-number-page thead{display:table-header-group}
+            .sk-number-page tbody{display:table-row-group}
+            .sk-number-page tbody tr{display:table-row;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
+            .sk-number-page tbody td{display:table-cell;padding:.75rem 1rem;border-top:1px solid #e2e8f0;vertical-align:top}
+            .sk-number-page tbody td:before{display:none!important;content:none!important}
+            .sk-number-page tbody td:first-child{display:table-cell;grid-column:auto;padding-bottom:.75rem;border-bottom:0}
+            .sk-number-page tbody td:last-child{display:table-cell;align-items:initial}
+            .sk-number-page tbody tr:has(td[colspan]){display:table-row;text-align:center}
+            .dark .sk-number-page tbody td{border-color:#334155}
         </style>
         <section class="sk-panel sk-hero">
             <h2>Pengaturan Nomor SK Yayasan</h2>

@@ -5,7 +5,21 @@
             .sk-number-page,.sk-number-page .sk-panel{width:100%;min-width:0;max-width:100%;}
             .sk-number-page .sk-table-panel{overflow:hidden;}
             .sk-number-page .sk-table-wrap{width:100%;max-width:100%;min-width:0;overflow-x:auto;overflow-y:hidden;}
-            .sk-number-page table{width:100%;}
+            .sk-number-page table{width:100%;min-width:0!important;border-collapse:separate;border-spacing:0 1rem;}
+            .sk-number-page thead{display:none}
+            .sk-number-page tbody{display:grid;gap:1rem}
+            .sk-number-page tbody tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem;padding:1.1rem;border:1px solid #e2e8f0;border-radius:.85rem;background:#fff;box-shadow:0 2px 8px rgba(15,23,42,.04)}
+            .sk-number-page tbody td{display:flex;min-width:0;flex-direction:column;gap:.25rem;padding:0;border:0}
+            .sk-number-page tbody td:before{color:#64748b;font-size:.68rem;font-weight:750;letter-spacing:.03em;text-transform:uppercase}
+            .sk-number-page tbody td:nth-child(1):before{content:'Periode'}.sk-number-page tbody td:nth-child(2):before{content:'Format nomor SK'}.sk-number-page tbody td:nth-child(3):before{content:'Digit nomor'}.sk-number-page tbody td:nth-child(4):before{content:'Nomor mulai'}.sk-number-page tbody td:nth-child(5):before{content:'Nomor akhir'}.sk-number-page tbody td:nth-child(6):before{content:'Nomor berikutnya'}.sk-number-page tbody td:nth-child(7):before{content:'Teks nomor'}.sk-number-page tbody td:nth-child(8):before{content:'Berlaku untuk sekolah'}.sk-number-page tbody td:nth-child(9):before{content:'Guru/pegawai khusus'}.sk-number-page tbody td:nth-child(10):before{content:'Status'}
+            .sk-number-page tbody td:first-child{grid-column:1/-1;display:block;padding-bottom:.65rem;border-bottom:1px solid #e2e8f0}.sk-number-page tbody td:first-child:before{display:block;margin-bottom:.25rem}.sk-number-page tbody td:first-child input{font-size:1rem;font-weight:750}
+            .sk-number-page tbody tr:has(td[colspan]){display:block;text-align:center}
+            .sk-number-page tbody td input,.sk-number-page tbody td select{min-width:0}
+            .sk-number-page tbody td:last-child{align-items:flex-start}.sk-number-page tbody td:last-child input{width:1.15rem!important;margin-top:.3rem}
+            .dark .sk-number-page tbody tr{border-color:#334155;background:#0f172a}.dark .sk-number-page tbody td:first-child{border-color:#334155}
+            @media(max-width:1100px){.sk-number-page tbody tr{grid-template-columns:repeat(3,minmax(0,1fr))}}
+            @media(max-width:700px){.sk-number-page tbody tr{grid-template-columns:repeat(2,minmax(0,1fr));padding:.9rem}.sk-number-page tbody td:nth-child(1),.sk-number-page tbody td:nth-child(2),.sk-number-page tbody td:nth-child(8),.sk-number-page tbody td:nth-child(9){grid-column:1/-1}}
+            @media(max-width:480px){.sk-number-page tbody tr{grid-template-columns:1fr}.sk-number-page tbody td{grid-column:1/-1!important}}
         </style>
         <section class="sk-panel sk-hero">
             <h2>Pengaturan Nomor SK Yayasan</h2>

@@ -31,6 +31,13 @@
             .sk-number-page tbody td:last-child{display:table-cell;align-items:initial}
             .sk-number-page tbody tr:has(td[colspan]){display:table-row;text-align:center}
             .dark .sk-number-page tbody td{border-color:#334155}
+            .sk-number-page .sk-panel,.sk-number-page .sk-table-wrap{width:100%;max-width:100%;min-width:0;overflow:hidden}
+            .sk-number-page .sk-table-wrap{overflow-x:auto;overflow-y:hidden}
+            .sk-number-page table{width:100%;max-width:100%;table-layout:fixed}
+            .sk-number-page th,.sk-number-page td{max-width:0;overflow-wrap:anywhere;word-break:break-word}
+            .sk-number-page input,.sk-number-page select,.sk-number-page textarea{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+            .sk-number-page select[multiple]{white-space:normal}
+            .sk-number-page .sk-help-grid>div,.sk-number-page .sk-hero p{min-width:0;overflow-wrap:anywhere}
         </style>
         <section class="sk-panel sk-hero">
             <h2>Pengaturan Nomor SK Yayasan</h2>

@@ -43,7 +43,7 @@
             <h2>Pengaturan Nomor SK Yayasan</h2>
             <p>Atur rentang nomor, format teks, periode perpanjangan, serta sasaran sekolah dan guru yang dapat menggunakan nomor SK.</p>
         </section>
-        <div id="number-placeholders" class="sk-panel sk-help">
+        <div id="number-placeholders" class="sk-panel sk-help" style="display:none">
             <h2 class="mb-3 text-lg font-semibold">Placeholder Nomor</h2>
             <div class="sk-help-grid">
                 <div><code>@{{nomor_urut}}</code> — Nomor urut dengan nol di depan sesuai digit</div>

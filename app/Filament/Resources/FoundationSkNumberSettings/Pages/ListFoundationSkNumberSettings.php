@@ -26,10 +26,12 @@ class ListFoundationSkNumberSettings extends ListRecords
     public function mount(): void
     {
         parent::mount();
-        $year = now()->year;
-        $periods = FoundationSkNumberSetting::query()->pluck('periode')->all();
-        $periods = collect(array_merge($periods, ["{$year}/Januari", "{$year}/Juli"]))
-            ->filter()->unique()->values();
+        $periods = FoundationSkNumberSetting::query()
+            ->orderByDesc('created_at')
+            ->pluck('periode')
+            ->filter()
+            ->unique()
+            ->values();
         $existing = FoundationSkNumberSetting::query()->get()->keyBy('periode');
         $this->settings = $periods->map(function (string $periode) use ($existing): array {
             $setting = $existing->get($periode);
@@ -60,6 +62,8 @@ class ListFoundationSkNumberSettings extends ListRecords
                 ->color('primary')
                 ->visible(fn (): bool => auth()->user()?->isAdminInduk() && auth()->user()?->can('sk-yayasan.manage'))
                 ->modalHeading('Create Periode SK Yayasan')
+                ->modalWidth('xl')
+                ->modalSubmitActionLabel('Simpan Periode')
                 ->modalDescription('Buat rentang nomor baru. Batas akhir akan dihitung dari jumlah guru/pegawai aktif pada periode tersebut.')
                 ->form([
                     TextInput::make('periode')->label('Nama periode')->placeholder('Contoh: 2026/Januari')->required()->maxLength(50),
@@ -74,7 +78,6 @@ class ListFoundationSkNumberSettings extends ListRecords
                 ->successNotificationTitle('Periode SK Yayasan berhasil dibuat'),
             Action::make('back')->label('Kembali ke Template')
                 ->url(fn (): string => FoundationSkTemplateResource::getUrl('index', panel: 'admin', isAbsolute: false)),
-            Action::make('placeholders')->label('Placeholder Nomor')->extraAttributes(['x-on:click' => "document.getElementById('number-placeholders')?.scrollIntoView({behavior:'smooth'})"]),
         ];
     }
 

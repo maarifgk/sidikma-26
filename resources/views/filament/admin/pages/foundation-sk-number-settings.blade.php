@@ -54,7 +54,6 @@
 
         <form wire:submit="saveSettings" class="space-y-5">
             <div class="sk-panel sk-table-panel">
-                <div class="border-b border-gray-200 px-5 py-4 dark:border-gray-700"><h3 class="text-base font-semibold text-gray-900 dark:text-white">Rentang nomor berdasarkan periode</h3><p class="mt-1 text-xs text-gray-500">Periode otomatis tersedia untuk Januari dan Juli setiap tahun.</p></div>
                 <div class="sk-table-wrap">
                 <table class="w-full min-w-[1550px] text-left text-sm">
                     <thead class="border-b border-gray-200 bg-gray-50 text-xs uppercase text-gray-600 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">

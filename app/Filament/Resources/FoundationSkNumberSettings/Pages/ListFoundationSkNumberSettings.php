@@ -65,7 +65,7 @@ class ListFoundationSkNumberSettings extends ListRecords
                 ->modalWidth('xl')
                 ->modalSubmitActionLabel('Simpan Periode')
                 ->modalDescription('Buat rentang nomor baru. Batas akhir akan dihitung dari jumlah guru/pegawai aktif pada periode tersebut.')
-                ->form([
+                ->schema([
                     TextInput::make('periode')->label('Nama periode')->placeholder('Contoh: 2026/Januari')->required()->maxLength(50),
                     TextInput::make('nomor_awal')->label('Nomor mulai')->numeric()->minValue(1)->default(1)->required(),
                     TextInput::make('nomor_text')->label('Teks setelah nomor urut')->placeholder('Contoh: SK.LPM.GK/VII/2026')->helperText('Hasil nomor: 00001/SK.LPM.GK/VII/2026')->required()->maxLength(100),

@@ -89,7 +89,12 @@ class EditEmployee extends EditRecord
 
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        return DB::transaction(function () use ($record, $data): Model {
+        // Employee and its related account live on the SIDIKMA connection.
+        // Using the default connection here leaves the write outside the
+        // transaction in production when the app/default database differs.
+        $connection = $record->getConnectionName() ?: (string) config('database.default');
+
+        return DB::connection($connection)->transaction(function () use ($record, $data): Model {
             $record->fill($data);
 
             if (! $record->user_id && filled($this->newAccountPassword)) {
@@ -120,8 +125,8 @@ class EditEmployee extends EditRecord
             $record->save();
 
             if ($record->user_id) {
-                $connection = $record->getConnectionName() ?: (string) config('database.default');
-                $columns = collect(Schema::connection($connection)->getColumns('users'))
+                $accountConnection = $record->getConnectionName() ?: (string) config('database.default');
+                $columns = collect(Schema::connection($accountConnection)->getColumns('users'))
                     ->filter(fn (array $column): bool => blank($column['generation'] ?? null)
                         && ! ($column['computed'] ?? false))
                     ->pluck('name')
@@ -134,7 +139,7 @@ class EditEmployee extends EditRecord
                 ], $columns->all());
 
                 if ($accountAttributes !== []) {
-                    User::on($connection)
+                    User::on($accountConnection)
                         ->whereKey($record->user_id)
                         ->update($accountAttributes);
                 }

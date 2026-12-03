@@ -39,10 +39,6 @@
             .sk-number-page select[multiple]{white-space:normal}
             .sk-number-page .sk-help-grid>div,.sk-number-page .sk-hero p{min-width:0;overflow-wrap:anywhere}
         </style>
-        <section class="sk-panel sk-hero">
-            <h2>Pengaturan Nomor SK Yayasan</h2>
-            <p>Atur rentang nomor, format teks, periode perpanjangan, serta sasaran sekolah dan guru yang dapat menggunakan nomor SK.</p>
-        </section>
         <div id="number-placeholders" class="sk-panel sk-help" style="display:none">
             <h2 class="mb-3 text-lg font-semibold">Placeholder Nomor</h2>
             <div class="sk-help-grid">
@@ -91,4 +87,5 @@
             </div>
         </form>
     </div>
+    <x-filament-actions::modals />
 </x-filament-panels::page>

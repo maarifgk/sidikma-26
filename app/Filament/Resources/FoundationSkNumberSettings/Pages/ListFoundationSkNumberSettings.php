@@ -8,6 +8,7 @@ use App\Models\FoundationSkNumberSetting;
 use App\Models\Employee;
 use App\Models\School;
 use Filament\Actions\Action;
+use Filament\Forms\Components\{TextInput,Toggle};
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 use Illuminate\Support\Facades\DB;
@@ -53,10 +54,61 @@ class ListFoundationSkNumberSettings extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('createPeriod')
+                ->label('Create Periode SK Yayasan')
+                ->icon('heroicon-o-plus')
+                ->color('primary')
+                ->visible(fn (): bool => auth()->user()?->isAdminInduk() && auth()->user()?->can('sk-yayasan.manage'))
+                ->modalHeading('Create Periode SK Yayasan')
+                ->modalDescription('Buat rentang nomor baru. Batas akhir akan dihitung dari jumlah guru/pegawai aktif pada periode tersebut.')
+                ->form([
+                    TextInput::make('periode')->label('Nama periode')->placeholder('Contoh: 2026/Januari')->required()->maxLength(50),
+                    TextInput::make('nomor_awal')->label('Nomor mulai')->numeric()->minValue(1)->default(1)->required(),
+                    TextInput::make('nomor_text')->label('Teks setelah nomor urut')->placeholder('Contoh: SK.LPM.GK/VII/2026')->helperText('Hasil nomor: 00001/SK.LPM.GK/VII/2026')->required()->maxLength(100),
+                    TextInput::make('digit_nomor')->label('Jumlah digit nomor')->numeric()->minValue(1)->maxValue(10)->default(5)->required(),
+                    Toggle::make('is_active')->label('Aktifkan periode')->default(true),
+                ])
+                ->action(function (array $data): void {
+                    $this->createPeriod($data);
+                })
+                ->successNotificationTitle('Periode SK Yayasan berhasil dibuat'),
             Action::make('back')->label('Kembali ke Template')
                 ->url(fn (): string => FoundationSkTemplateResource::getUrl('index', panel: 'admin', isAbsolute: false)),
             Action::make('placeholders')->label('Placeholder Nomor')->extraAttributes(['x-on:click' => "document.getElementById('number-placeholders')?.scrollIntoView({behavior:'smooth'})"]),
         ];
+    }
+
+    public function createPeriod(array $data): void
+    {
+        abort_unless(auth()->user()?->isAdminInduk() && auth()->user()?->can('sk-yayasan.manage'), 403);
+
+        $periode = trim((string) $data['periode']);
+        abort_if(FoundationSkNumberSetting::query()->where('periode', $periode)->exists(), 422, 'Periode tersebut sudah tersedia.');
+
+        $count = Employee::query()
+            ->where('is_active', true)
+            ->whereHas('currentAssignment', fn ($query) => $query
+                ->where('decree_period', $periode)
+                ->where('status', 'active'))
+            ->count();
+        $start = (int) $data['nomor_awal'];
+        $end = $start + max($count, 1) - 1;
+        $text = trim((string) $data['nomor_text']);
+
+        FoundationSkNumberSetting::query()->create([
+            'periode' => $periode,
+            'nomor_pattern' => '{{nomor_urut}}/'.$text,
+            'nomor_awal' => $start,
+            'nomor_akhir' => $end,
+            'nomor_berikutnya' => $start,
+            'digit_nomor' => (int) $data['digit_nomor'],
+            'nomor_text' => $text,
+            'school_ids' => [],
+            'user_ids' => [],
+            'is_active' => (bool) ($data['is_active'] ?? false),
+        ]);
+
+        $this->mount();
     }
 
     public function saveSettings(): void
@@ -66,7 +118,7 @@ class ListFoundationSkNumberSettings extends ListRecords
         $this->validate([
             'settings' => ['required', 'array'],
             'settings.*.periode' => ['required', 'string', 'max:20'],
-            'settings.*.nomor_pattern' => ['required', 'string'],
+            'settings.*.nomor_pattern' => ['nullable', 'string'],
             'settings.*.digit_nomor' => ['required', 'integer', 'min:1', 'max:10'],
             'settings.*.nomor_awal' => ['required', 'integer', 'min:1'],
             'settings.*.nomor_akhir' => ['nullable', 'integer', 'gte:settings.*.nomor_awal'],
@@ -97,6 +149,8 @@ class ListFoundationSkNumberSettings extends ListRecords
 
         DB::transaction(function (): void {
             foreach ($this->settings as $row) {
+                $row['nomor_text'] = trim((string) ($row['nomor_text'] ?? ''));
+                $row['nomor_pattern'] = '{{nomor_urut}}/'.ltrim($row['nomor_text'], '/');
                 FoundationSkNumberSetting::query()->updateOrCreate(
                     isset($row['id']) ? ['id' => $row['id']] : ['periode' => $row['periode']],
                     collect($row)->except('id')->all(),

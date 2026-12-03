@@ -18,6 +18,7 @@ use Filament\Schemas\Schema;
 use Closure;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Throwable;
+use Illuminate\Validation\ClosureValidationRule;
 use Illuminate\Validation\Rule;
 
 class EmployeeCreateForm
@@ -67,11 +68,11 @@ class EmployeeCreateForm
                     ->nullable()
                     ->unique('employees', 'nuptk')
                     ->rules([
-                        static function (string $attribute, mixed $value, Closure $fail): void {
+                        new ClosureValidationRule(static function (string $attribute, mixed $value, Closure $fail): void {
                             if (! SidikmaEmployeeData::isValidNuptkInput($value)) {
                                 $fail('NUPTK harus berupa tepat 16 digit angka atau 0 jika belum memiliki NUPTK.');
                             }
-                        },
+                        }),
                     ])
                     ->mutateStateForValidationUsing(
                         fn (mixed $state): ?string => SidikmaEmployeeData::normalizeNuptkInput($state),

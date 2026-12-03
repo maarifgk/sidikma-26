@@ -19,6 +19,7 @@ use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ClosureValidationRule;
 use Illuminate\Validation\Rule;
 use Closure;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
@@ -61,7 +62,7 @@ class EmployeeForm
                     ->label('Foto Guru/Pegawai')
                     ->rules([
                         'bail',
-                        static function (string $attribute, mixed $value, Closure $fail): void {
+                        new ClosureValidationRule(static function (string $attribute, mixed $value, Closure $fail): void {
                             if (! $value instanceof TemporaryUploadedFile) {
                                 return;
                             }
@@ -89,7 +90,7 @@ class EmployeeForm
                             } catch (Throwable) {
                                 $fail('Foto gagal diproses. Silakan unggah kembali foto profil.');
                             }
-                        },
+                        }),
                     ])
                     ->image()
                     ->imageEditor()

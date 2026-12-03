@@ -18,6 +18,11 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 ])]
 class EmployeePosition extends Model
 {
+    // Positions are part of the SIDIKMA data model, alongside employees and
+    // proposals. Without this explicit connection, searchable Filament
+    // selects query the application's default database during AJAX updates.
+    protected $connection = 'sidikma_induk';
+
     public const CATEGORY_TEACHING = 'pengajar';
 
     public const CATEGORY_STRUCTURAL = 'struktural';

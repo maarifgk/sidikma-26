@@ -27,11 +27,17 @@ trait HasAdministrationFormFeedback
 
     protected function onValidationError(ValidationException $exception): void
     {
+        $body = collect($exception->errors())
+            ->flatten()
+            ->filter(fn (mixed $message): bool => filled($message))
+            ->unique()
+            ->implode(' ');
+
         Notification::make()
             ->danger()
             ->icon('heroicon-o-x-circle')
             ->title('Gagal mengubah data')
-            ->body('Periksa kembali kolom yang masih salah atau belum lengkap.')
+            ->body($body !== '' ? $body : 'Periksa kembali kolom yang masih salah atau belum lengkap.')
             ->send();
     }
 

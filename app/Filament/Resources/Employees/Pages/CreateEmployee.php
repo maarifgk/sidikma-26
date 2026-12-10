@@ -48,7 +48,13 @@ class CreateEmployee extends CreateRecord
 
         $school = School::query()
             ->accessibleTo($actor)
-            ->findOrFail($data['school_id']);
+            ->find($data['school_id'] ?? null);
+
+        if (! $school instanceof School) {
+            throw ValidationException::withMessages([
+                'school_id' => 'Sekolah/madrasah tidak tersedia atau berada di luar kewenangan Anda.',
+            ]);
+        }
 
         $this->applicationPassword = $data['application_password'] ?? null;
         $this->assignmentStartDate = $data['assignment_start_date'] ?? null;
@@ -181,19 +187,21 @@ class CreateEmployee extends CreateRecord
         }
     }
 
-    /** @return array<string, string> */
+    /** @return array<string, array<string, mixed>> */
     private function writableUserColumns(string $connection): array
     {
         try {
             return collect(DatabaseSchema::connection($connection)->getColumns('users'))
                 ->filter(fn (array $column): bool => blank($column['generation'] ?? null)
                     && ! ($column['computed'] ?? false))
-                ->pluck('name')
-                ->mapWithKeys(fn (string $column): array => [$column => $column])
+                ->keyBy('name')
                 ->all();
         } catch (Throwable $exception) {
             Log::error('Unable to inspect users schema for employee creation.', [
                 'exception_class' => $exception::class,
+                'exception_message' => $exception->getMessage(),
+                'exception_file' => $exception->getFile(),
+                'exception_line' => $exception->getLine(),
             ]);
 
             throw ValidationException::withMessages([
@@ -202,10 +210,42 @@ class CreateEmployee extends CreateRecord
         }
     }
 
-    /** @param array<string, mixed> $data */
+    /** @param array<string, mixed> $data
+     *  @param array<string, array<string, mixed>> $userColumns
+     */
     private function userAttributes(array $data, User $actor, array $userColumns): array
     {
-        $attributes = [
+        $attributes = array_replace([
+            'nuptk' => '0',
+            'ptt_lulus' => '-',
+            'p_studi' => '-',
+            'nama_kelas' => '-',
+            'nama_jurusan' => '-',
+            'tempat_lahir' => '-',
+            'skbfr2025' => '-',
+            'no_tlp' => null,
+            'phone_number' => null,
+            'role' => 0,
+            'thn_pelajaran' => (string) now()->year,
+            'kelas1' => 0,
+            'kelas2' => 0,
+            'kelas3' => 0,
+            'kelas4' => 0,
+            'kelas5' => 0,
+            'kelas6' => 0,
+            'kelas7' => 0,
+            'kelas8' => 0,
+            'kelas9' => 0,
+            'jumlahsiswa' => 0,
+            'akreditasi' => '-',
+            'masaakreditasi' => '-',
+            'statustanah' => '-',
+            'luastanah' => '0',
+            'sertifikat' => '-',
+            'atasnama' => '-',
+            'phbnu' => '-',
+            'is_active' => true,
+        ], [
             'name' => $data['name'],
             'nama_lengkap' => $data['name'],
             // users.nuptk is NOT NULL in production; employees.nuptk remains NULL.
@@ -241,9 +281,44 @@ class CreateEmployee extends CreateRecord
             'phbnu' => '-',
             'created_by' => $actor->getKey(),
             'updated_by' => $actor->getKey(),
-        ];
+        ]);
 
-        return array_intersect_key($attributes, $userColumns);
+        // Legacy production schemas may use nama_lengkap as the writable
+        // source for a generated users.name column.
+        if (array_key_exists('nama_lengkap', $userColumns)) {
+            $attributes['nama_lengkap'] = $data['name'];
+        }
+
+        if (! array_key_exists('name', $userColumns)) {
+            unset($attributes['name']);
+        }
+
+        // Some legacy schemas derive is_active from a writable status field.
+        if (! array_key_exists('is_active', $userColumns) && array_key_exists('status', $userColumns)) {
+            $attributes['status'] = 'ON';
+        }
+
+        $payload = array_intersect_key($attributes, $userColumns);
+        $missingRequiredColumns = collect($userColumns)
+            ->reject(fn (array $column, string $name): bool => in_array($name, [
+                'id', 'created_at', 'updated_at',
+            ], true))
+            ->filter(fn (array $column, string $name): bool => ! ($column['auto_increment'] ?? false)
+                && ! ($column['nullable'] ?? false)
+                && ($column['default'] ?? null) === null
+                && (! array_key_exists($name, $payload) || $payload[$name] === null))
+            ->keys()
+            ->values()
+            ->all();
+
+        if ($missingRequiredColumns !== []) {
+            throw ValidationException::withMessages([
+                'form' => 'Data guru/pegawai belum dapat disimpan karena kolom wajib users belum memiliki nilai: '
+                    . implode(', ', $missingRequiredColumns) . '.',
+            ]);
+        }
+
+        return $payload;
     }
 
     private function deleteUnreferencedAvatar(string $connection, string $avatarPath): void

@@ -146,6 +146,9 @@ class CreateEmployee extends CreateRecord
         } catch (Throwable $exception) {
             Log::error('Employee creation failed.', [
                 'exception_class' => $exception::class,
+                'exception_message' => $exception->getMessage(),
+                'exception_file' => $exception->getFile(),
+                'exception_line' => $exception->getLine(),
                 'phase' => $commitAttempted ? 'commit' : 'transaction',
             ]);
 

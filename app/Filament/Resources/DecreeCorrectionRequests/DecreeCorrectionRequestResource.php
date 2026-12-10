@@ -15,6 +15,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Schema as DatabaseSchema;
 
 class DecreeCorrectionRequestResource extends Resource
 {
@@ -52,7 +53,20 @@ class DecreeCorrectionRequestResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        return auth()->user()?->isAdminInduk() ? (string) static::getModel()::where('status', DecreeCorrectionRequest::STATUS_SUBMITTED)->count() : null;
+        if (! auth()->user()?->isAdminInduk()) {
+            return null;
+        }
+
+        $model = new DecreeCorrectionRequest;
+        $schema = DatabaseSchema::connection($model->getConnectionName() ?: config('database.default'));
+
+        if (! $schema->hasTable($model->getTable())) {
+            return null;
+        }
+
+        return (string) DecreeCorrectionRequest::query()
+            ->where('status', DecreeCorrectionRequest::STATUS_SUBMITTED)
+            ->count();
     }
 
     public static function getPages(): array

@@ -68,7 +68,7 @@ class AppPanelProvider extends PanelProvider
             ->databaseNotifications()
             ->brandName('SIDIKMA GK')
             ->brandLogo(fn (): string => route('sidikma.assets.logo'))
-            ->favicon(fn (): string => asset('images/sidikma-favicon.svg'))
+            ->favicon(fn (): string => asset('favicon.ico'))
             ->brandLogoHeight('3rem')
             ->colors([
                 'primary' => Color::Emerald,

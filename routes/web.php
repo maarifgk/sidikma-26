@@ -49,16 +49,6 @@ Route::get('/sidikma-assets/illustration', function () {
     ]);
 })->name('sidikma.assets.illustration');
 
-Route::get('/sidikma-assets/illustration', function () {
-    $path = public_path('images/sidikma-login-illustration-transparent.png');
-
-    abort_unless(is_file($path), 404);
-
-    return response()->file($path, [
-        'Cache-Control' => 'public, max-age=31536000',
-    ]);
-})->name('sidikma.assets.illustration');
-
 Route::get('/batik-products/{product}/image', BatikProductImageController::class)
     ->name('batik-products.image');
 
@@ -115,10 +105,6 @@ Route::get('/sipinter/template-surat-permohonan', DownloadSipinterTemplateContro
 Route::get('/mutasi/template-surat-permohonan', DownloadMutationTemplateController::class)
     ->middleware('auth')
     ->name('mutations.template.download');
-
-Route::get('/learning-module-files/{learningModule}/download', DownloadLearningModuleController::class)
-    ->middleware('auth')
-    ->name('learning-module.download');
 
 Route::get('/learning-module-files/{learningModule}/download', DownloadLearningModuleController::class)
     ->middleware('auth')

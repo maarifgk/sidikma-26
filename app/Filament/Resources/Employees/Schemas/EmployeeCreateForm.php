@@ -166,7 +166,11 @@ class EmployeeCreateForm
                     ->label('FOTO')
                     ->rules([
                         'bail',
-                        static function (string $attribute, mixed $value, Closure $fail): void {
+                        // REC-11 / RCA-009 / Defect REC11-DEF-001:
+                        // Filament evaluates raw rule closures as component
+                        // configuration. Wrap the validator so Laravel, not
+                        // Filament, supplies attribute/value/fail arguments.
+                        new ClosureValidationRule(static function (string $attribute, mixed $value, Closure $fail): void {
                             if (! $value instanceof TemporaryUploadedFile) {
                                 return;
                             }
@@ -194,7 +198,7 @@ class EmployeeCreateForm
                             } catch (Throwable) {
                                 $fail('Foto gagal diproses. Silakan unggah kembali foto profil.');
                             }
-                        },
+                        }),
                     ])
                     ->image()
                     ->imageEditor()

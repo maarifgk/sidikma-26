@@ -11,6 +11,7 @@ use Filament\Actions\EditAction;
 use Filament\Actions\RestoreAction;
 use Filament\Actions\RestoreBulkAction;
 use Filament\Actions\ViewAction;
+use Filament\Forms\Components\TextInput;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
@@ -18,6 +19,9 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
 
 class EmployeesTable
 {
@@ -168,6 +172,48 @@ class EmployeesTable
                     ->label('View')
                     ->iconButton()
                     ->tooltip('Lihat detail'),
+                Action::make('resetAccountPassword')
+                    // REC-11 / RCA-009 / REC11-DEF-007:
+                    // The employee table exposed no action for the password
+                    // reset contract exercised by the regression test.
+                    ->label('Reset password akun')
+                    ->icon('heroicon-o-key')
+                    ->color('warning')
+                    ->schema([
+                        TextInput::make('password')
+                            ->label('Password Baru')
+                            ->password()
+                            ->revealable()
+                            ->autocomplete('new-password')
+                            ->minLength(8)
+                            ->required()
+                            ->confirmed(),
+                        TextInput::make('password_confirmation')
+                            ->label('Konfirmasi Password Baru')
+                            ->password()
+                            ->revealable()
+                            ->autocomplete('new-password')
+                            ->minLength(8)
+                            ->required(),
+                    ])
+                    ->authorize(fn (Employee $record): bool => Gate::allows('update', $record))
+                    ->visible(fn (Employee $record): bool => $record->user_id !== null)
+                    ->requiresConfirmation()
+                    ->action(function (Employee $record, array $data): void {
+                        Gate::authorize('update', $record);
+
+                        $account = $record->user;
+
+                        if ($account === null) {
+                            throw ValidationException::withMessages([
+                                'password' => 'Guru/pegawai ini belum memiliki akun SIDIKMA.',
+                            ]);
+                        }
+
+                        $account->forceFill([
+                            'password' => Hash::make($data['password']),
+                        ])->save();
+                    }),
                 DeleteAction::make()
                     ->label('Delete')
                     ->iconButton()

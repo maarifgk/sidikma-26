@@ -114,7 +114,7 @@ class AttendanceSetting extends Model
     public function scheduleFor(Carbon $date): array
     {
         $prefix = match ($date->dayOfWeekIso) {
-            5, 6 => 'friday_',
+            5, 6, 7 => 'friday_',
             default => null,
         };
 

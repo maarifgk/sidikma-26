@@ -19,7 +19,7 @@ class ViewSchoolInvoice extends ViewRecord
 
     public function getTitle(): string
     {
-        return 'Detail Invoice';
+        return 'Detail Rincian Tagihan';
     }
 
     public function content(Schema $schema): Schema
@@ -52,7 +52,9 @@ class ViewSchoolInvoice extends ViewRecord
         $calculation = $this->calculateIuran($invoice);
 
         return [
-            'periodLabel' => (string) $invoice->academic_year,
+            'periodLabel' => $invoice->due_date === null
+                ? (string) $invoice->academic_year
+                : ((int) $invoice->due_date->format('Y') - 1).'/'.$invoice->due_date->format('Y'),
             'semesterLabel' => $invoice->due_date === null ? null : ((int) $invoice->due_date->format('n') <= 6
                 ? 'Januari - Juni '.$invoice->due_date->format('Y')
                 : 'Juli - Desember '.$invoice->due_date->format('Y')),

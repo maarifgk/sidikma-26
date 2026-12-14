@@ -115,6 +115,7 @@
         .amount { color: #111; font-size: 20pt; font-weight: bold; line-height: 1.05; margin: 7px 0 10px; }
         .amount-note { border-top: 1px solid #e1e4e2; color: #555; font-size: 8.5pt; padding-top: 7px; }
         .footer { border-top: 1px solid #d2d8d5; color: #555; font-size: 8pt; margin: 0 18px; padding: 7px 0 8px; text-align: center; }
+        body > .header, body > h1, body > .receipt-kicker, body > .status, body > table, body > .footer { display: none; }
     </style>
 </head>
 <body>
@@ -145,5 +146,36 @@
     </table>
 
     <div class="footer">© SIDIKMA - Dokumen resmi bukti pembayaran</div>
+    <div class="receipt">
+        <div class="accent"></div>
+        @if ($logoData)<img class="watermark" src="{{ $logoData }}" alt="">@endif
+        <div class="header">
+            <table class="header-grid"><tr>
+                <td class="header-left">
+                    @if ($logoData)<img class="logo" src="{{ $logoData }}" alt="Logo SIDIKMA">@endif
+                    <span class="brand">SIDIKMA</span>
+                    <div class="institution">LP. MA'ARIF NU PCNU GUNUNGKIDUL</div>
+                </td>
+                <td class="header-right">0851-2201-6369<br>maarifgunungkidul@gmail.com<br>app.sidikma.id</td>
+            </tr></table>
+        </div>
+        <div class="content">
+            <table class="title-row"><tr>
+                <td class="title-block"><h1 class="title">KUITANSI PEMBAYARAN</h1><div class="subtitle">Dokumen resmi pembayaran aplikasi SIDIKMA</div></td>
+                <td class="status-block"><span class="status">LUNAS</span></td>
+            </tr></table>
+            <table class="body-grid"><tr>
+                <td class="details"><table class="field-grid">
+                    <tr><td class="field"><span class="label">Nomor Kuitansi</span><span class="value">{{ $invoice->invoice_number }}</span></td><td class="field"><span class="label">Diterima dari</span><span class="value">{{ $invoice->school?->name ?? '-' }}</span></td></tr>
+                    <tr><td class="field"><span class="label">Untuk pembayaran</span><span class="value">{{ $invoice->description ?: '-' }}</span></td><td class="field"><span class="label">Tahun</span><span class="value">{{ $invoice->academic_year ?: '-' }}</span></td></tr>
+                    <tr><td class="field"><span class="label">Periode</span><span class="value">{{ $invoice->due_date?->format('d-m-Y') ?? '-' }}</span></td><td class="field"><span class="label">Tanggal pembayaran</span><span class="value">{{ $invoice->paid_at?->format('d-m-Y H:i') ?? '-' }}</span></td></tr>
+                    <tr><td class="field"><span class="label">Metode pembayaran</span><span class="value">{{ $invoice->payment_method === \App\Models\PaymentInvoice::METHOD_QRIS ? 'Online QRIS Midtrans' : $invoice->paymentMethodLabel() }}</span></td><td class="field"><span class="label">Referensi transaksi</span><span class="value">{{ $reference ?: '-' }}</span></td></tr>
+                    <tr><td class="field"><span class="label">Terbilang</span><span class="value">-</span></td><td class="field"></td></tr>
+                </table></td>
+                <td class="amount-panel"><div class="amount-label">Jumlah pembayaran</div><div class="amount">Rp {{ number_format((float) $invoice->amount, 0, ',', '.') }}</div><div class="amount-note">Pembayaran telah diterima dan tercatat sebagai lunas.</div></td>
+            </tr></table>
+        </div>
+        <div class="footer">Kuitansi ini diterbitkan secara elektronik oleh SIDIKMA.<br>Copyright &copy; app.sidikma.id</div>
+    </div>
 </body>
 </html>

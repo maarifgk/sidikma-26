@@ -28,6 +28,7 @@ use App\Filament\Resources\EmployeeMutations\EmployeeMutationResource;
 use App\Filament\Resources\Employees\EmployeeResource;
 use App\Filament\Resources\ProposalRequests\ProposalRequestResource;
 use App\Filament\Resources\SchoolHeads\SchoolHeadResource;
+use App\Filament\Resources\SchoolInvoices\SchoolInvoiceResource;
 use App\Filament\Resources\Schools\SchoolResource;
 use App\Filament\Resources\SipinterUpdates\SipinterUpdateResource;
 use App\Filament\Resources\StudentEnrollments\StudentEnrollmentResource;
@@ -238,6 +239,13 @@ class AppPanelProvider extends PanelProvider
                     ->sort(4)
                     ->url('/app/billings')
                     ->isActiveWhen(fn (): bool => request()->routeIs('filament.app.resources.billings.*')),
+                NavigationItem::make('Invoice')
+                    ->group('PAYMENT')
+                    ->icon('heroicon-o-document-currency-dollar')
+                    ->sort(3)
+                    ->visible(fn (): bool => auth()->user()?->hasRole(User::ROLE_ADMIN_SEKOLAH_MADRASAH) ?? false)
+                    ->url(fn (): string => SchoolInvoiceResource::getUrl(panel: 'app', isAbsolute: false))
+                    ->isActiveWhen(fn (): bool => request()->routeIs('filament.app.resources.school-invoices.*')),
             ])
             ->resources([
                 BatikOrderResource::class,
@@ -252,6 +260,7 @@ class AppPanelProvider extends PanelProvider
                 EmployeeResource::class,
                 ProposalRequestResource::class,
                 SchoolHeadResource::class,
+                SchoolInvoiceResource::class,
                 SchoolResource::class,
                 SipinterUpdateResource::class,
                 StudentEnrollmentResource::class,

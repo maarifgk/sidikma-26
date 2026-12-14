@@ -1,0 +1,157 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Filament\Resources\SchoolInvoices\Pages\ListSchoolInvoices;
+use App\Filament\Resources\SchoolInvoices\SchoolInvoiceResource;
+use App\Models\Foundation;
+use App\Models\Membership;
+use App\Models\PaymentFeeItem;
+use App\Models\PaymentInvoice;
+use App\Models\School;
+use App\Models\User;
+use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class SchoolInvoiceResourceTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $schoolAdmin;
+
+    private Foundation $foundation;
+
+    private School $school;
+
+    private School $otherSchool;
+
+    private PaymentInvoice $paidInvoice;
+
+    private PaymentInvoice $unpaidInvoice;
+
+    private PaymentInvoice $otherInvoice;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        filament()->setCurrentPanel(filament()->getPanel('app'));
+        $this->seed(RolePermissionSeeder::class);
+
+        $this->foundation = Foundation::query()->create([
+            'name' => Foundation::APPLICATION_NAME,
+            'code' => Foundation::APPLICATION_CODE,
+            'is_active' => true,
+        ]);
+        $this->school = School::query()->create([
+            'foundation_id' => $this->foundation->getKey(),
+            'name' => 'MI Sekolah Admin',
+            'npsn' => '12345678',
+            'school_level' => 'MI',
+            'is_active' => true,
+        ]);
+        $this->otherSchool = School::query()->create([
+            'foundation_id' => $this->foundation->getKey(),
+            'name' => 'MI Sekolah Lain',
+            'npsn' => '87654321',
+            'school_level' => 'MI',
+            'is_active' => true,
+        ]);
+
+        $this->schoolAdmin = User::factory()->create([
+            'name' => 'Admin MI Sekolah',
+            'is_active' => true,
+        ]);
+        $this->schoolAdmin->assignRole(User::ROLE_ADMIN_SEKOLAH_MADRASAH);
+        Membership::query()->create([
+            'user_id' => $this->schoolAdmin->getKey(),
+            'foundation_id' => $this->foundation->getKey(),
+            'school_id' => $this->school->getKey(),
+            'status' => 'active',
+        ]);
+        $this->actingAs($this->schoolAdmin);
+
+        $this->paidInvoice = $this->invoice($this->school, 'INV-SCHOOL-PAID', 100000, PaymentInvoice::STATUS_PAID, '2026-08-10 08:00:00');
+        $this->unpaidInvoice = $this->invoice($this->school, 'INV-SCHOOL-UNPAID', 200000, PaymentInvoice::STATUS_UNPAID);
+        $this->otherInvoice = $this->invoice($this->otherSchool, 'INV-OTHER-SCHOOL', 999000, PaymentInvoice::STATUS_UNPAID);
+    }
+
+    public function test_school_admin_sees_scoped_invoice_table_and_amount_summary(): void
+    {
+        Livewire::test(ListSchoolInvoices::class)
+            ->assertCanSeeTableRecords([$this->paidInvoice, $this->unpaidInvoice])
+            ->assertCanNotSeeTableRecords([$this->otherInvoice]);
+
+        $this->get(SchoolInvoiceResource::getUrl(panel: 'app', isAbsolute: false))
+            ->assertOk()
+            ->assertSee('MI Sekolah Admin')
+            ->assertSee('Rp 300.000')
+            ->assertSee('Rp 100.000')
+            ->assertSee('Rp 200.000')
+            ->assertSee('INV-SCHOOL-PAID')
+            ->assertSee('INV-SCHOOL-UNPAID')
+            ->assertDontSee('INV-OTHER-SCHOOL');
+    }
+
+    public function test_school_admin_can_view_own_invoice_but_not_another_school_invoice(): void
+    {
+        $this->get(SchoolInvoiceResource::getUrl(
+            'view',
+            ['record' => $this->paidInvoice],
+            panel: 'app',
+            isAbsolute: false,
+        ))
+            ->assertOk()
+            ->assertSee('Detail Invoice')
+            ->assertSee('Lunas')
+            ->assertSee('INV-SCHOOL-PAID');
+
+        $this->get(SchoolInvoiceResource::getUrl(
+            'view',
+            ['record' => $this->otherInvoice],
+            panel: 'app',
+            isAbsolute: false,
+        ))->assertNotFound();
+    }
+
+    public function test_invoice_menu_is_available_to_school_admin(): void
+    {
+        $this->get('/app')
+            ->assertOk()
+            ->assertSee('Invoice');
+    }
+
+    public function test_payment_information_is_dynamic_and_read_only_for_school_admin(): void
+    {
+        $items = PaymentFeeItem::ensureDefaults($this->foundation);
+        $items->firstOrFail()->update([
+            'label' => 'Iuran Tenaga Pendidik Terbaru',
+            'amount' => 27500,
+        ]);
+
+        $this->get(SchoolInvoiceResource::getUrl(panel: 'app', isAbsolute: false))
+            ->assertOk()
+            ->assertSee('Informasi Pembayaran Aplikasi SIDIKMA')
+            ->assertSee('Iuran Tenaga Pendidik Terbaru')
+            ->assertSee('Rp 27.500')
+            ->assertDontSee('Simpan Perubahan')
+            ->assertDontSee('Tambah Kolom');
+    }
+
+    private function invoice(School $school, string $number, int $amount, string $status, ?string $paidAt = null): PaymentInvoice
+    {
+        return PaymentInvoice::query()->create([
+            'foundation_id' => $school->foundation_id,
+            'school_id' => $school->getKey(),
+            'academic_year' => '2026/2027',
+            'invoice_number' => $number,
+            'description' => 'Iuran Sekolah',
+            'amount' => $amount,
+            'status' => $status,
+            'payment_method' => PaymentInvoice::METHOD_QRIS,
+            'paid_at' => $paidAt,
+        ]);
+    }
+}

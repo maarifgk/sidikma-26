@@ -17,10 +17,12 @@ Tampilkan:
 - Potensi dampak terhadap fitur yang sudah berjalan.
 
 **ATURAN PENTING:**
-- Jangan langsung memperbaiki kode.
-- Jangan mengubah, membuat, atau menghapus file.
+- Mode default audit adalah read-only.
+- Setelah persetujuan eksplisit pemilik untuk Recovery Task tertentu, controlled repair boleh mengubah hanya file source atau testing yang berada dalam scope task tersebut.
+- Setiap controlled repair wajib memiliki Recovery Task ID, Root Cause ID, dan Defect ID, serta backup file sebelum perubahan.
 - Jangan melakukan commit atau push GitHub.
 - Jangan mengubah database maupun konfigurasi server.
+- Controlled repair tidak boleh menyentuh modul presensi, `AttendanceSetting.php`, database asli atau production, migration production, `.env`, dependency, credential, deployment, image, container, volume, atau backup Docker.
 
 Saya ingin memeriksa laporan audit terlebih dahulu sebelum memutuskan perubahan yang akan dilakukan.
 

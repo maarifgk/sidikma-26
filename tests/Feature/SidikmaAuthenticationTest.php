@@ -120,6 +120,24 @@ class SidikmaAuthenticationTest extends TestCase
         $this->assertAuthenticatedAs($user);
     }
 
+    public function test_login_matches_an_existing_email_with_stored_whitespace(): void
+    {
+        $user = User::factory()->create([
+            'email' => '  admin.spasi@example.test  ',
+            'password' => 'password-benar',
+        ]);
+        $user->assignRole(User::ROLE_ADMIN_SEKOLAH_MADRASAH);
+
+        Livewire::test(IntegratedLogin::class)
+            ->set('data.email', 'admin.spasi@example.test')
+            ->set('data.password', 'password-benar')
+            ->call('authenticate')
+            ->assertHasNoErrors()
+            ->assertRedirect(url('/app'));
+
+        $this->assertAuthenticatedAs($user);
+    }
+
     public function test_legacy_plaintext_password_is_upgraded_only_when_correct(): void
     {
         $user = User::factory()->create(['email' => 'legacy@example.test']);

@@ -130,6 +130,26 @@ class UserManagementTest extends TestCase
         $this->assertTrue(Hash::check('password-baru', $user->fresh()->password));
     }
 
+    public function test_editing_email_normalizes_whitespace_and_preserves_password(): void
+    {
+        $user = User::factory()->create([
+            'email' => 'email-lama@example.test',
+            'password' => 'password-lama',
+        ]);
+        $user->assignRole(User::ROLE_ADMIN_SEKOLAH_MADRASAH);
+
+        Livewire::test(EditUser::class, ['record' => $user->getRouteKey()])
+            ->set('data.email', '  Email-Baru@Example.Test  ')
+            ->set('data.password', '')
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $user->refresh();
+
+        $this->assertSame('email-baru@example.test', $user->email);
+        $this->assertTrue(Hash::check('password-lama', $user->password));
+    }
+
     public function test_admin_cannot_deactivate_or_change_its_own_role(): void
     {
         $schoolAdminRole = Role::findByName(User::ROLE_ADMIN_SEKOLAH_MADRASAH, 'web');

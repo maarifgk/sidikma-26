@@ -26,6 +26,10 @@ class UserForm
                     ->email()
                     ->required()
                     ->maxLength(255)
+                    ->trim()
+                    ->dehydrateStateUsing(fn (?string $state): ?string => filled($state)
+                        ? strtolower(trim($state))
+                        : $state)
                     ->unique(ignoreRecord: true),
                 TextInput::make('password')
                     ->label('PASSWORD')

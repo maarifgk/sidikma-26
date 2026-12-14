@@ -21,12 +21,15 @@ class IntegratedLogin extends Login
 {
     protected static string $layout = 'filament.auth.layouts.sidikma';
 
+    private ?string $storedEmailForAuthentication = null;
+
     public function authenticate(): ?LoginResponse
     {
         // Use the stored email for the guard as PostgreSQL compares email case-sensitively.
         $email = strtolower(trim((string) data_get($this->data, 'email')));
-        $storedEmail = User::query()->whereRaw('LOWER(email) = ?', [$email])->value('email');
-        $this->data['email'] = $storedEmail ?? $email;
+        $this->storedEmailForAuthentication = User::query()
+            ->whereRaw('LOWER(TRIM(email)) = ?', [$email])
+            ->value('email');
 
         $this->upgradeLegacyPasswordHash();
 
@@ -51,6 +54,21 @@ class IntegratedLogin extends Login
         return $response;
     }
 
+    /**
+     * Keep the validated form email clean while supporting legacy rows that
+     * contain surrounding whitespace or use a different letter case.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    protected function getCredentialsFromFormData(#[\SensitiveParameter] array $data): array
+    {
+        return [
+            'email' => $this->storedEmailForAuthentication ?? strtolower(trim((string) ($data['email'] ?? ''))),
+            'password' => $data['password'],
+        ];
+    }
+
     private function upgradeLegacyPasswordHash(): void
     {
         $email = strtolower(trim((string) data_get($this->data, 'email')));
@@ -60,7 +78,7 @@ class IntegratedLogin extends Login
             return;
         }
 
-        $user = User::query()->whereRaw('LOWER(email) = ?', [$email])->first();
+        $user = User::query()->whereRaw('LOWER(TRIM(email)) = ?', [$email])->first();
 
         if (! $user || Hash::info((string) $user->password)['algoName'] !== 'unknown') {
             return;
@@ -115,6 +133,7 @@ class IntegratedLogin extends Login
             ->placeholder('Masukkan email Anda')
             ->prefixIcon('heroicon-o-envelope')
             ->email()
+            ->trim()
             ->required()
             ->autocomplete('email')
             ->autofocus();

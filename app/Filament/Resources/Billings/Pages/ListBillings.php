@@ -66,7 +66,7 @@ class ListBillings extends ListRecords
     {
         return [
             Action::make('exportExcel')
-                ->label('Export Excel')
+                ->label('Export CSV')
                 ->icon('heroicon-o-arrow-down-tray')
                 ->color('success')
                 ->action(fn (): StreamedResponse => $this->exportExcel()),

@@ -91,7 +91,7 @@ class BillingAccountIntegrationTest extends TestCase
         $this->get(BillingResource::getUrl(panel: 'admin', isAbsolute: false))
             ->assertOk()
             ->assertSee('Pembayaran')
-            ->assertSee('Export Excel')
+            ->assertSee('Export CSV')
             ->assertSee('Add')
             ->assertSee('User')
             ->assertSee('Asal Madrasah')

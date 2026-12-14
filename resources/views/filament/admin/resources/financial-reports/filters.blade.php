@@ -28,7 +28,7 @@
         </label>
 
         <x-filament::button wire:click="exportExcel" color="success" icon="heroicon-o-arrow-down-tray">
-            Excel
+            CSV
         </x-filament::button>
     </div>
 </div>

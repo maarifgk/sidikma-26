@@ -74,7 +74,7 @@ class FinancialReportResourceTest extends TestCase
             ->assertSee('Tahun Ajaran')
             ->assertSee('Asal Madrasah')
             ->assertSee('Jenis Pembayaran')
-            ->assertSee('Excel')
+            ->assertSee('CSV')
             ->assertSee('Andar Styawan, M.Pd.')
             ->assertSee('2026/2027')
             ->assertSee('Iuran Guru')

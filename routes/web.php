@@ -17,6 +17,7 @@ use App\Models\DecreeCorrectionRequest;
 use App\Http\Controllers\FoundationSkDocumentDownloadController;
 use App\Http\Controllers\DecreeProposalDocumentController;
 use App\Http\Controllers\FoundationSkTemplateController;
+use App\Http\Controllers\PaymentInvoiceProofController;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use App\Http\Controllers\LocalPaymentController;
@@ -75,6 +76,9 @@ Route::get('/decree-submissions/{decreeSubmission}/download', DownloadDecreeSubm
 Route::get('/foundation-sk/documents/{document}/download', FoundationSkDocumentDownloadController::class)
     ->middleware('auth')
     ->name('foundation-sk.documents.download');
+Route::get('/school-invoices/{invoice}/proof', PaymentInvoiceProofController::class)
+    ->middleware('auth')
+    ->name('school-invoices.proof');
 Route::get('/decree-proposals/{proposal}/documents/{document}', DecreeProposalDocumentController::class)
     ->whereIn('document', [
         'photo_path',

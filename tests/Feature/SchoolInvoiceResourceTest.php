@@ -5,11 +5,13 @@ namespace Tests\Feature;
 use App\Filament\Resources\SchoolInvoices\Pages\ListSchoolInvoices;
 use App\Filament\Resources\SchoolInvoices\SchoolInvoiceResource;
 use App\Models\Foundation;
+use App\Models\EducatorRecap;
 use App\Models\Membership;
 use App\Models\PaymentFeeItem;
 use App\Models\PaymentInvoice;
 use App\Models\PaymentTransaction;
 use App\Models\School;
+use App\Models\StudentEnrollment;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -93,6 +95,7 @@ class SchoolInvoiceResourceTest extends TestCase
             ->assertSee('Rp 200.000')
             ->assertSee('INV-SCHOOL-PAID')
             ->assertSee('INV-SCHOOL-UNPAID')
+            ->assertSee('Download Bukti Pembayaran')
             ->assertDontSee('INV-OTHER-SCHOOL');
     }
 
@@ -111,7 +114,7 @@ class SchoolInvoiceResourceTest extends TestCase
             ->assertSee('Rincian Pembayaran IURAN')
             ->assertSee('TOTAL KESELURUHAN')
             ->assertSee('Kembali')
-            ->assertDontSee('Download Bukti Pembayaran');
+            ->assertSee('Download Bukti Pembayaran');
 
         $this->get(SchoolInvoiceResource::getUrl(
             'view',
@@ -209,11 +212,78 @@ class SchoolInvoiceResourceTest extends TestCase
         $this->get(SchoolInvoiceResource::getUrl('view', ['record' => $this->paidInvoice], panel: 'app', isAbsolute: false))
             ->assertOk()
             ->assertSee('Download Bukti Pembayaran')
-            ->assertSee('https://example.test/receipts/INV-SCHOOL-PAID');
+            ->assertSee(route('school-invoices.proof', $this->paidInvoice));
 
         $this->get(SchoolInvoiceResource::getUrl('view', ['record' => $this->unpaidInvoice], panel: 'app', isAbsolute: false))
             ->assertOk()
             ->assertDontSee('Download Bukti Pembayaran');
+    }
+
+    public function test_paid_invoice_proof_pdf_is_available_only_for_valid_scoped_invoice(): void
+    {
+        $response = $this->get(route('school-invoices.proof', $this->paidInvoice));
+
+        $response->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF-', $response->getContent());
+
+        $this->get(route('school-invoices.proof', $this->unpaidInvoice))
+            ->assertNotFound();
+        $this->get(route('school-invoices.proof', $this->otherInvoice))
+            ->assertForbidden();
+    }
+
+    public function test_iuran_detail_maps_current_fee_guidance_to_school_institutional_data_without_changing_invoice(): void
+    {
+        PaymentFeeItem::query()->create([
+            'foundation_id' => $this->foundation->getKey(),
+            'section' => PaymentFeeItem::SECTION_DUES,
+            'label' => 'Peserta Didik',
+            'amount' => 1000,
+            'sort_order' => 1,
+        ]);
+        PaymentFeeItem::query()->create([
+            'foundation_id' => $this->foundation->getKey(),
+            'section' => PaymentFeeItem::SECTION_DUES,
+            'label' => 'Guru Tetap Yayasan Non Sertifikasi',
+            'amount' => 4000,
+            'sort_order' => 2,
+        ]);
+        PaymentFeeItem::query()->create([
+            'foundation_id' => $this->foundation->getKey(),
+            'section' => PaymentFeeItem::SECTION_DUES,
+            'label' => 'Guru Tetap Yayasan Sertifikasi Inpassing',
+            'amount' => 12000,
+            'sort_order' => 3,
+        ]);
+        StudentEnrollment::query()->create([
+            'school_id' => $this->school->getKey(),
+            'academic_year' => '2026/2027',
+            'k1' => 10,
+            'k2' => 14,
+        ]);
+        EducatorRecap::query()->create([
+            'school_id' => $this->school->getKey(),
+            'academic_year' => '2026/2027',
+            'foundation_certified_inpassing' => 8,
+            'foundation_uncertified' => 4,
+        ]);
+
+        $this->get(SchoolInvoiceResource::getUrl('view', ['record' => $this->unpaidInvoice], panel: 'app', isAbsolute: false))
+            ->assertOk()
+            ->assertSee('Simulasi berdasarkan data terkini')
+            ->assertSee('Peserta Didik')
+            ->assertSee('Guru Tetap Yayasan Non Sertifikasi')
+            ->assertSee('Guru Tetap Yayasan Sertifikasi Inpassing')
+            ->assertSee('24')
+            ->assertSee('Rp 24.000')
+            ->assertSee('Rp 16.000')
+            ->assertSee('Rp 96.000')
+            ->assertSee('Rp 136.000')
+            ->assertSee('Rp 64.000')
+            ->assertSee('Nominal invoice tetap mengikuti data PaymentInvoice');
+
+        $this->assertSame(200000.0, (float) $this->unpaidInvoice->fresh()->amount);
     }
 
     private function invoice(School $school, string $number, int $amount, string $status, ?string $paidAt = null): PaymentInvoice

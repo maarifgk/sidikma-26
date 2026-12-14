@@ -36,6 +36,7 @@
                 <p style="margin-top: 0.25rem; opacity: 0.7;">{{ $iuranDetail['semesterLabel'] }}</p>
             @endif
             <p style="margin-top: 0.75rem; opacity: 0.7;">{{ $iuranDetail['componentNote'] }}</p>
+            <p style="margin-top: 0.35rem; opacity: 0.7;">{{ $iuranDetail['calculationNote'] }}</p>
 
             <table style="width: 100%; min-width: 46rem; margin-top: 1rem; border-collapse: collapse;">
                 <thead>
@@ -77,12 +78,18 @@
                     </div>
                 @endforeach
             </div>
+            @if (abs($iuranDetail['calculationDifference']) > 0.009)
+                <p style="margin-top: 0.75rem; color: #b45309;">
+                    Selisih simulasi dengan nominal invoice: Rp {{ number_format(abs($iuranDetail['calculationDifference']), 0, ',', '.') }}.
+                    Nominal invoice tetap mengikuti data PaymentInvoice.
+                </p>
+            @endif
         </section>
     @endif
 
-    @if ($invoice->status === \App\Models\PaymentInvoice::STATUS_PAID && $paymentReceiptUrl)
+    @if ($paymentProofUrl)
         <div class="fi-section" style="padding: 1.25rem;">
-            <a href="{{ $paymentReceiptUrl }}" target="_blank" rel="noopener" style="display: inline-block; padding: 0.7rem 1rem; border-radius: 0.5rem; background: #059669; color: white; font-weight: 600;">Download Bukti Pembayaran</a>
+            <a href="{{ $paymentProofUrl }}" target="_blank" rel="noopener" style="display: inline-block; padding: 0.7rem 1rem; border-radius: 0.5rem; background: #059669; color: white; font-weight: 600;">Download Bukti Pembayaran</a>
         </div>
     @elseif ($invoice->status === \App\Models\PaymentInvoice::STATUS_PAID)
         <div class="fi-section" style="padding: 1.25rem; opacity: 0.7;">Bukti pembayaran belum tersedia.</div>

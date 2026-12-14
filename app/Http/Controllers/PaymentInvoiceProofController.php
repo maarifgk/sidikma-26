@@ -1,0 +1,50 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\PaymentInvoice;
+use App\Models\PaymentTransaction;
+use App\Models\User;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+
+class PaymentInvoiceProofController extends Controller
+{
+    public function __invoke(Request $request, PaymentInvoice $invoice)
+    {
+        $user = $request->user();
+
+        abort_unless($user instanceof User && $user->hasRole(User::ROLE_ADMIN_SEKOLAH_MADRASAH), 403);
+        Gate::authorize('view', $invoice);
+        abort_unless($invoice->status === PaymentInvoice::STATUS_PAID, 404);
+
+        $invoice->load(['school', 'transactions']);
+        $transaction = $invoice->transactions
+            ->where('status', PaymentTransaction::STATUS_PAID)
+            ->sortByDesc(fn (PaymentTransaction $item): int => $item->transacted_at?->getTimestamp() ?? $item->getKey())
+            ->first();
+
+        abort_unless($invoice->paid_at !== null || $transaction !== null, 404);
+
+        $logoPath = public_path('images/sidikma-header-logo.png');
+        $logoData = is_file($logoPath)
+            ? 'data:image/png;base64,'.base64_encode((string) file_get_contents($logoPath))
+            : null;
+        $reference = $transaction?->gateway_order_id
+            ?: $transaction?->midtrans_transaction_id
+            ?: $transaction?->legacy_payment_id;
+
+        $pdf = Pdf::loadView('payments.invoice-proof', [
+            'invoice' => $invoice,
+            'transaction' => $transaction,
+            'logoData' => $logoData,
+            'reference' => $reference,
+        ])->setPaper('a5', 'portrait');
+
+        return response($pdf->output(), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="bukti-'.$invoice->invoice_number.'.pdf"',
+        ]);
+    }
+}

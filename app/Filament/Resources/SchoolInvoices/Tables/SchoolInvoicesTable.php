@@ -4,6 +4,8 @@ namespace App\Filament\Resources\SchoolInvoices\Tables;
 
 use App\Filament\Resources\SchoolInvoices\SchoolInvoiceResource;
 use App\Models\PaymentInvoice;
+use App\Models\PaymentTransaction;
+use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -48,6 +50,14 @@ class SchoolInvoicesTable
                 ViewAction::make()
                     ->label('Lihat')
                     ->icon('heroicon-o-eye'),
+                Action::make('downloadProof')
+                    ->label('Download Bukti Pembayaran')
+                    ->icon('heroicon-o-arrow-down-tray')
+                    ->color('success')
+                    ->url(fn (PaymentInvoice $record): string => route('school-invoices.proof', $record))
+                    ->openUrlInNewTab()
+                    ->visible(fn (PaymentInvoice $record): bool => $record->status === PaymentInvoice::STATUS_PAID
+                        && ($record->paid_at !== null || $record->transactions()->where('status', PaymentTransaction::STATUS_PAID)->exists())),
             ])
             ->recordActionsColumnLabel('Aksi')
             ->defaultSort('created_at', 'desc')

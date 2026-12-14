@@ -8,6 +8,7 @@ use App\Models\Foundation;
 use App\Models\Membership;
 use App\Models\PaymentFeeItem;
 use App\Models\PaymentInvoice;
+use App\Models\PaymentTransaction;
 use App\Models\School;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
@@ -108,7 +109,9 @@ class SchoolInvoiceResourceTest extends TestCase
             ->assertSee('Lunas')
             ->assertSee('INV-SCHOOL-PAID')
             ->assertSee('Rincian Pembayaran IURAN')
-            ->assertSee('Total Perhitungan IURAN');
+            ->assertSee('TOTAL KESELURUHAN')
+            ->assertSee('Kembali')
+            ->assertDontSee('Download Bukti Pembayaran');
 
         $this->get(SchoolInvoiceResource::getUrl(
             'view',
@@ -187,6 +190,30 @@ class SchoolInvoiceResourceTest extends TestCase
             ->assertSee('Rp 50.000')
             ->assertSee('INV-SCHOOL-SAME-PERIOD')
             ->assertDontSee('INV-OTHER-SCHOOL');
+    }
+
+    public function test_paid_invoice_shows_receipt_download_but_unpaid_invoice_does_not(): void
+    {
+        PaymentTransaction::query()->create([
+            'payment_invoice_id' => $this->paidInvoice->getKey(),
+            'user_id' => $this->schoolAdmin->getKey(),
+            'school_id' => $this->school->getKey(),
+            'legacy_payment_id' => 'legacy-paid-1',
+            'amount' => $this->paidInvoice->amount,
+            'payment_method' => PaymentInvoice::METHOD_QRIS,
+            'status' => PaymentTransaction::STATUS_PAID,
+            'receipt_url' => 'https://example.test/receipts/INV-SCHOOL-PAID',
+            'transacted_at' => '2026-08-10 08:00:00',
+        ]);
+
+        $this->get(SchoolInvoiceResource::getUrl('view', ['record' => $this->paidInvoice], panel: 'app', isAbsolute: false))
+            ->assertOk()
+            ->assertSee('Download Bukti Pembayaran')
+            ->assertSee('https://example.test/receipts/INV-SCHOOL-PAID');
+
+        $this->get(SchoolInvoiceResource::getUrl('view', ['record' => $this->unpaidInvoice], panel: 'app', isAbsolute: false))
+            ->assertOk()
+            ->assertDontSee('Download Bukti Pembayaran');
     }
 
     private function invoice(School $school, string $number, int $amount, string $status, ?string $paidAt = null): PaymentInvoice

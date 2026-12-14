@@ -1,5 +1,6 @@
 <div style="display: grid; gap: 1rem;">
     <div class="fi-section" style="padding: 1.25rem;">
+        <a href="{{ $backUrl }}" style="display: inline-block; margin-bottom: 1rem; color: #047857; font-weight: 600;">Kembali</a>
         <h2 style="font-size: 1.35rem; font-weight: 700;">Detail Invoice</h2>
         <p style="opacity: 0.7;">{{ $invoice->school?->name ?? '-' }}</p>
     </div>
@@ -9,7 +10,7 @@
             'Nomor Invoice' => $invoice->invoice_number,
             'Jenis Pembayaran' => $invoice->description,
             'Tahun' => $invoice->academic_year,
-            'Periode' => $invoice->due_date?->format('d-m-Y') ?? '-',
+            'Periode' => $iuranDetail['semesterLabel'] ?? ($invoice->due_date?->format('d-m-Y') ?? '-'),
             'Nominal Tagihan' => 'Rp '.number_format((float) $invoice->amount, 0, ',', '.'),
             'Tanggal Pembayaran' => $invoice->paid_at?->format('d-m-Y H:i') ?? '-',
         ] as $label => $value)
@@ -31,6 +32,10 @@
         <section class="fi-section" style="padding: 1.25rem; overflow-x: auto;">
             <h2 style="font-size: 1.15rem; font-weight: 700;">Rincian Pembayaran IURAN</h2>
             <p style="opacity: 0.7;">{{ $iuranDetail['periodLabel'] }}</p>
+            @if ($iuranDetail['semesterLabel'])
+                <p style="margin-top: 0.25rem; opacity: 0.7;">{{ $iuranDetail['semesterLabel'] }}</p>
+            @endif
+            <p style="margin-top: 0.75rem; opacity: 0.7;">{{ $iuranDetail['componentNote'] }}</p>
 
             <table style="width: 100%; min-width: 46rem; margin-top: 1rem; border-collapse: collapse;">
                 <thead>
@@ -38,7 +43,7 @@
                         <th style="padding: 0.65rem;">Komponen IURAN</th>
                         <th style="padding: 0.65rem;">Jumlah</th>
                         <th style="padding: 0.65rem; text-align: right;">Tarif</th>
-                        <th style="padding: 0.65rem; text-align: right;">Subtotal</th>
+                        <th style="padding: 0.65rem; text-align: right;">Total Tagihan Komponen</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -50,12 +55,18 @@
                             <td style="padding: 0.65rem; text-align: right;">Rp {{ number_format($component['subtotal'], 0, ',', '.') }}</td>
                         </tr>
                     @endforeach
+                    <tr style="border-top: 2px solid #9ca3af; font-weight: 700;">
+                        <td style="padding: 0.65rem;">TOTAL KESELURUHAN</td>
+                        <td style="padding: 0.65rem;"></td>
+                        <td style="padding: 0.65rem;"></td>
+                        <td style="padding: 0.65rem; text-align: right;">Rp {{ number_format($iuranDetail['totalCalculation'], 0, ',', '.') }}</td>
+                    </tr>
                 </tbody>
             </table>
 
             <div style="display: grid; gap: 0.65rem; margin-top: 1rem;">
                 @foreach ([
-                    'Total Perhitungan IURAN' => 'Rp '.number_format($iuranDetail['totalCalculation'], 0, ',', '.'),
+                    'Total Invoice Tersimpan' => 'Rp '.number_format($iuranDetail['totalCalculation'], 0, ',', '.'),
                     'Nominal Invoice' => 'Rp '.number_format($iuranDetail['invoiceAmount'], 0, ',', '.'),
                     'Jumlah Dibayarkan' => 'Rp '.number_format($iuranDetail['paidAmount'], 0, ',', '.'),
                     'Sisa Pembayaran' => 'Rp '.number_format($iuranDetail['remainingAmount'], 0, ',', '.'),
@@ -67,6 +78,14 @@
                 @endforeach
             </div>
         </section>
+    @endif
+
+    @if ($invoice->status === \App\Models\PaymentInvoice::STATUS_PAID && $paymentReceiptUrl)
+        <div class="fi-section" style="padding: 1.25rem;">
+            <a href="{{ $paymentReceiptUrl }}" target="_blank" rel="noopener" style="display: inline-block; padding: 0.7rem 1rem; border-radius: 0.5rem; background: #059669; color: white; font-weight: 600;">Download Bukti Pembayaran</a>
+        </div>
+    @elseif ($invoice->status === \App\Models\PaymentInvoice::STATUS_PAID)
+        <div class="fi-section" style="padding: 1.25rem; opacity: 0.7;">Bukti pembayaran belum tersedia.</div>
     @endif
 
     <div style="text-align: center; opacity: 0.65; font-size: 0.8rem;">© SIDIKMA</div>

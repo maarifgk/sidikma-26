@@ -8,6 +8,7 @@ use App\Filament\Resources\Employees\Schemas\EmployeeCreateForm;
 use App\Models\Employee;
 use App\Models\EmployeeAssignment;
 use App\Models\Membership;
+use App\Models\PaymentInvoice;
 use App\Models\School;
 use App\Models\User;
 use Filament\Actions\Action;
@@ -54,6 +55,23 @@ class CreateEmployee extends CreateRecord
             throw ValidationException::withMessages([
                 'school_id' => 'Sekolah/madrasah tidak tersedia atau berada di luar kewenangan Anda.',
             ]);
+        }
+
+        if (($data['decree_period'] ?? null) === 'Juli') {
+            $year = (int) \Carbon\Carbon::parse((string) ($data['assignment_start_date'] ?? now()))->year;
+            $firstSemesterInvoices = PaymentInvoice::query()
+                ->where('school_id', $school->getKey())
+                ->whereNotNull('due_date')
+                ->whereYear('due_date', $year)
+                ->whereMonth('due_date', '<=', 6)
+                ->whereRaw('LOWER(description) LIKE ?', ['%iuran%']);
+
+            if (! $firstSemesterInvoices->exists()
+                || (clone $firstSemesterInvoices)->where('status', '!=', PaymentInvoice::STATUS_PAID)->exists()) {
+                throw ValidationException::withMessages([
+                    'decree_period' => "Perpanjangan SK periode Juli membutuhkan pelunasan seluruh IURAN Januari-Juni {$year} terlebih dahulu.",
+                ]);
+            }
         }
 
         $this->applicationPassword = $data['application_password'] ?? null;

@@ -68,6 +68,7 @@ use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Route;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 class AdminPanelProvider extends PanelProvider
@@ -134,8 +135,11 @@ class AdminPanelProvider extends PanelProvider
                             ->url(fn (): string => \App\Filament\Resources\FoundationSkNumberSettings\FoundationSkNumberSettingResource::getUrl('index', panel: 'admin', isAbsolute: false))
                             ->visible(fn (): bool => auth()->user()?->isAdminInduk() && auth()->user()->can('sk-yayasan.manage')),
                         NavigationItem::make('Generate SK Yayasan')
-                            ->url(fn (): string => FoundationSkGenerate::getUrl(panel: 'admin', isAbsolute: false))
-                            ->visible(fn (): bool => auth()->user()?->isAdminInduk() && auth()->user()->can('sk-yayasan.manage')),
+                            ->url(fn (): string => Route::has('filament.admin.pages.foundation-sk-generate')
+                                ? FoundationSkGenerate::getUrl(panel: 'admin', isAbsolute: false)
+                                : '#')
+                            ->visible(fn (): bool => (auth()->user()?->isAdminInduk() && auth()->user()->can('sk-yayasan.manage'))
+                                && Route::has('filament.admin.pages.foundation-sk-generate')),
                     ]),
                 NavigationItem::make('SK Yayasan')
                     ->group('HOMES')

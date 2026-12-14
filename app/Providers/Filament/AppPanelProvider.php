@@ -52,6 +52,7 @@ use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Route;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 class AppPanelProvider extends PanelProvider
@@ -243,8 +244,11 @@ class AppPanelProvider extends PanelProvider
                     ->group('PAYMENT')
                     ->icon('heroicon-o-document-currency-dollar')
                     ->sort(3)
-                    ->visible(fn (): bool => auth()->user()?->hasRole(User::ROLE_ADMIN_SEKOLAH_MADRASAH) ?? false)
-                    ->url(fn (): string => SchoolInvoiceResource::getUrl(panel: 'app', isAbsolute: false))
+                    ->visible(fn (): bool => (auth()->user()?->hasRole(User::ROLE_ADMIN_SEKOLAH_MADRASAH) ?? false)
+                        && Route::has('filament.app.resources.school-invoices.index'))
+                    ->url(fn (): string => Route::has('filament.app.resources.school-invoices.index')
+                        ? SchoolInvoiceResource::getUrl(panel: 'app', isAbsolute: false)
+                        : '#')
                     ->isActiveWhen(fn (): bool => request()->routeIs('filament.app.resources.school-invoices.*')),
             ])
             ->resources([

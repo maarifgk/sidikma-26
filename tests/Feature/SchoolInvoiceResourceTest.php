@@ -106,7 +106,9 @@ class SchoolInvoiceResourceTest extends TestCase
             ->assertOk()
             ->assertSee('Detail Invoice')
             ->assertSee('Lunas')
-            ->assertSee('INV-SCHOOL-PAID');
+            ->assertSee('INV-SCHOOL-PAID')
+            ->assertSee('Rincian Pembayaran IURAN')
+            ->assertSee('Total Perhitungan IURAN');
 
         $this->get(SchoolInvoiceResource::getUrl(
             'view',
@@ -166,6 +168,25 @@ class SchoolInvoiceResourceTest extends TestCase
             ->assertCanNotSeeTableRecords([$this->otherInvoice]);
 
         $this->assertSame(PaymentInvoice::STATUS_PAID, $this->unpaidInvoice->fresh()->status);
+    }
+
+    public function test_iuran_periods_are_dynamic_sorted_and_scoped_without_duplicate_period_totals(): void
+    {
+        $this->paidInvoice->update(['due_date' => '2026-08-10']);
+        $this->unpaidInvoice->update(['due_date' => '2025-05-10']);
+        $this->otherInvoice->update(['due_date' => '2026-08-11']);
+        $samePeriodInvoice = $this->invoice($this->school, 'INV-SCHOOL-SAME-PERIOD', 50000, PaymentInvoice::STATUS_UNPAID, null);
+        $samePeriodInvoice->update(['due_date' => '2026-08-20']);
+
+        $this->get(SchoolInvoiceResource::getUrl(panel: 'app', isAbsolute: false))
+            ->assertOk()
+            ->assertSee('Pembayaran IURAN Juli – Desember 2026')
+            ->assertSee('Pembayaran IURAN Januari – Juni 2025')
+            ->assertSee('Rp 150.000')
+            ->assertSee('Rp 100.000')
+            ->assertSee('Rp 50.000')
+            ->assertSee('INV-SCHOOL-SAME-PERIOD')
+            ->assertDontSee('INV-OTHER-SCHOOL');
     }
 
     private function invoice(School $school, string $number, int $amount, string $status, ?string $paidAt = null): PaymentInvoice

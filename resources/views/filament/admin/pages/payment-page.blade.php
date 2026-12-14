@@ -84,16 +84,13 @@
                 <label class="ui-field">
                     <span class="ui-label">Metode Pembayaran</span>
                     <select wire:model.live="paymentMethod" class="ui-select">
-                        <option value="online">Online — Midtrans (VA, QRIS, dan metode yang tersedia)</option>
-                        <option value="manual">Manual — melalui admin</option>
+                        <option value="online">QRIS Midtrans</option>
                     </select>
                 </label>
                 @error('payment') <p class="ui-error" role="alert">{{ $message }}</p> @enderror
                 @error('paymentMethod') <p class="ui-error" role="alert">{{ $message }}</p> @enderror
                 @if ($paymentMethod === 'online')
-                    <p>Pilihan bank, QRIS, dan metode lain akan ditampilkan oleh Midtrans setelah Anda melanjutkan.</p>
-                @else
-                    <p>Pembayaran manual dicatat oleh admin setelah dana diterima.</p>
+                    <p>Pembayaran hanya diproses melalui QRIS Midtrans.</p>
                 @endif
             </div>
             <div class="ui-table-wrap">

@@ -65,12 +65,16 @@ class BillingForm
                     ])
                     ->default(PaymentInvoice::STATUS_UNPAID)
                     ->native(false)
+                    ->disabled()
+                    ->dehydrated()
                     ->required(),
                 Select::make('payment_method')
                     ->label('METODE PEMBAYARAN')
                     ->placeholder('-- Pilih --')
                     ->options(PaymentInvoice::paymentMethodOptions())
-                    ->native(false),
+                    ->native(false)
+                    ->disabled()
+                    ->dehydrated(),
                 DatePicker::make('due_date')
                     ->label('JATUH TEMPO')
                     ->native(false),

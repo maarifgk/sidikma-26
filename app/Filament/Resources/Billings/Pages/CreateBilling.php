@@ -148,6 +148,7 @@ class CreateBilling extends Page
                     'invoice_number' => PaymentInvoice::generateInvoiceNumber(),
                     'amount' => $validated['amount'],
                     'status' => PaymentInvoice::STATUS_UNPAID,
+                    'payment_method' => PaymentInvoice::METHOD_QRIS,
                     'notes' => $validated['notes'] ?: null,
                 ]);
 

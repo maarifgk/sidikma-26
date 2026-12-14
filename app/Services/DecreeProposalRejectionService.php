@@ -20,6 +20,14 @@ class DecreeProposalRejectionService
             $locked = DecreeProposal::on($connection)->whereKey($proposal->getKey())->lockForUpdate()->firstOrFail();
 
             if (! $actor->isAdminInduk() || ! $actor->can('update', $locked)) abort(403);
+            if (! in_array($locked->status, [
+                DecreeProposal::STATUS_SUBMITTED,
+                DecreeProposal::STATUS_REJECTED,
+            ], true)) {
+                throw ValidationException::withMessages([
+                    'status' => 'Pengajuan sudah diproses dan tidak dapat ditolak ulang.',
+                ]);
+            }
             $payload = [
                 'initial' => $locked->initialNotes(),
                 'rejection_reason' => $reason,

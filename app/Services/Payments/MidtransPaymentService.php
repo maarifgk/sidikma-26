@@ -66,6 +66,7 @@ class MidtransPaymentService
                         'name' => Str::limit($invoice->description ?: 'Tagihan '.$invoice->invoice_number, 50, ''),
                     ]],
                     'customer_details' => $this->customerDetails($invoice),
+                    'enabled_payments' => ['qris'],
                     'credit_card' => ['secure' => true],
                 ]);
                 if (empty($response['token']) || ! is_string($response['token'])) {

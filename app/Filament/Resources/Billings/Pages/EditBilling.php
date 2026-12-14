@@ -24,6 +24,10 @@ class EditBilling extends EditRecord
         $school = School::query()->findOrFail($data['school_id']);
         $target = User::query()->with('employee')->findOrFail($data['user_id']);
 
+        // Payment state and method are owned by the QRIS gateway/webhook.
+        // Preserve legacy history but never allow this form to mark it paid.
+        $data['status'] = $this->record->status;
+        $data['payment_method'] = $this->record->payment_method;
         $data['foundation_id'] = $school->foundation_id;
         $data['employee_id'] = $target->employee?->school_id === $school->getKey()
             ? $target->employee->getKey()

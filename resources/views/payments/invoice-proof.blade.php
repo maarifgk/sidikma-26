@@ -4,29 +4,80 @@
     <meta charset="utf-8">
     <title>Bukti Pembayaran {{ $invoice->invoice_number }}</title>
 <style>
-    body { line-height: 1.45; }
-    .brand { font-size: 16pt; font-weight: 700; letter-spacing: .4px; }
-    .subbrand { font-size: 8.5pt; font-weight: 600; }
-    h1 { font-size: 17pt; font-weight: 700; letter-spacing: 1px; }
-    .status { font-weight: 700; letter-spacing: .8px; margin-bottom: 8px; }
-    table { margin-top: 12px; }
-    td:first-child { font-weight: 600; }
-    td:last-child { font-weight: 500; }
-    .amount { font-weight: 700; }
-@page { size: A5 portrait; margin: 14mm; }
-        body { color: #17352d; font-family: DejaVu Sans, sans-serif; font-size: 10pt; }
-        .header { border-bottom: 2px solid #087f5b; padding-bottom: 8px; text-align: center; }
-        .logo { height: 42px; margin-bottom: 4px; }
-        .brand { color: #087f5b; font-size: 14pt; font-weight: bold; }
-        .subbrand { font-size: 9pt; }
-        h1 { color: #087f5b; font-size: 16pt; letter-spacing: 1px; margin: 20px 0 14px; text-align: center; }
-        .status { background: #d1fae5; border: 1px solid #10b981; color: #047857; font-size: 12pt; font-weight: bold; padding: 8px; text-align: center; }
-        table { border-collapse: collapse; margin-top: 14px; width: 100%; }
-        td { border-bottom: 1px solid #d1d5db; padding: 7px 4px; vertical-align: top; }
-        td:first-child { color: #527268; width: 38%; }
-        td:last-child { font-weight: bold; }
-        .amount { color: #087f5b; font-size: 15pt; }
-        .footer { border-top: 1px solid #d1d5db; color: #6b7280; font-size: 8pt; margin-top: 28px; padding-top: 8px; text-align: center; }
+        @page { size: A5 portrait; margin: 14mm 15mm 12mm; }
+        body {
+            background: #ffffff;
+            color: #111111;
+            font-family: "Times New Roman", Times, serif;
+            font-size: 10.5pt;
+            line-height: 1.35;
+        }
+        .header {
+            border-bottom: 1px solid #087f5b;
+            padding-bottom: 9px;
+            text-align: center;
+        }
+        .logo { height: 40px; margin-bottom: 4px; }
+        .brand {
+            color: #111111;
+            font-size: 16pt;
+            font-weight: bold;
+            letter-spacing: .6px;
+        }
+        .subbrand { font-size: 9.5pt; font-weight: bold; }
+        h1 {
+            color: #111111;
+            font-size: 19pt;
+            font-weight: bold;
+            letter-spacing: .7px;
+            margin: 16px 0 5px;
+            text-align: center;
+        }
+        .receipt-kicker {
+            color: #555555;
+            font-size: 9pt;
+            text-align: center;
+        }
+        .status {
+            border: 1px solid #087f5b;
+            color: #111111;
+            display: block;
+            font-size: 10pt;
+            font-weight: bold;
+            letter-spacing: 1px;
+            margin: 13px auto 10px;
+            padding: 5px 12px;
+            text-align: center;
+            width: 82px;
+        }
+        table {
+            border-collapse: collapse;
+            margin-top: 10px;
+            width: 100%;
+        }
+        td {
+            border-bottom: 1px solid #c9c9c9;
+            padding: 6px 5px;
+            vertical-align: top;
+        }
+        td:first-child {
+            font-weight: bold;
+            width: 39%;
+        }
+        td:last-child { font-weight: normal; }
+        .amount {
+            color: #111111;
+            font-size: 16pt;
+            font-weight: bold;
+        }
+        .footer {
+            border-top: 1px solid #c9c9c9;
+            color: #555555;
+            font-size: 8pt;
+            margin-top: 22px;
+            padding-top: 7px;
+            text-align: center;
+        }
     </style>
 </head>
 <body>
@@ -39,6 +90,7 @@
     </div>
 
     <h1>BUKTI PEMBAYARAN</h1>
+    <div class="receipt-kicker">Dokumen resmi pembayaran SIDIKMA</div>
     <div class="status">LUNAS</div>
 
     <table>

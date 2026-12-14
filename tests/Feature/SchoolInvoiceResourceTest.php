@@ -140,6 +140,34 @@ class SchoolInvoiceResourceTest extends TestCase
             ->assertDontSee('Tambah Kolom');
     }
 
+    public function test_invoice_status_changes_from_payment_data_are_reflected_in_table_and_summary(): void
+    {
+        Livewire::test(ListSchoolInvoices::class)
+            ->assertCanSeeTableRecords([$this->paidInvoice, $this->unpaidInvoice])
+            ->assertCanNotSeeTableRecords([$this->otherInvoice]);
+
+        $this->get(SchoolInvoiceResource::getUrl(panel: 'app', isAbsolute: false))
+            ->assertOk()
+            ->assertSee('Rp 100.000')
+            ->assertSee('Rp 200.000');
+
+        $this->unpaidInvoice->update([
+            'status' => PaymentInvoice::STATUS_PAID,
+            'paid_at' => '2026-08-20 10:00:00',
+        ]);
+
+        $this->get(SchoolInvoiceResource::getUrl(panel: 'app', isAbsolute: false))
+            ->assertOk()
+            ->assertSee('Rp 300.000')
+            ->assertSee('Rp 0');
+
+        Livewire::test(ListSchoolInvoices::class)
+            ->assertCanSeeTableRecords([$this->paidInvoice, $this->unpaidInvoice])
+            ->assertCanNotSeeTableRecords([$this->otherInvoice]);
+
+        $this->assertSame(PaymentInvoice::STATUS_PAID, $this->unpaidInvoice->fresh()->status);
+    }
+
     private function invoice(School $school, string $number, int $amount, string $status, ?string $paidAt = null): PaymentInvoice
     {
         return PaymentInvoice::query()->create([

@@ -33,11 +33,20 @@ class EmployeeMutationPolicy
 
     public function update(User $user, EmployeeMutation $employeeMutation): bool
     {
-        return $user->can('approval.update');
+        return $user->can('approval.update')
+            && $this->canAccessMutation($user, $employeeMutation);
     }
 
     public function delete(User $user, EmployeeMutation $employeeMutation): bool
     {
-        return $user->can('approval.delete');
+        return $user->can('approval.delete')
+            && $this->canAccessMutation($user, $employeeMutation);
+    }
+
+    private function canAccessMutation(User $user, EmployeeMutation $employeeMutation): bool
+    {
+        return $user->isAdminInduk()
+            || $employeeMutation->submitted_by === $user->getKey()
+            || $user->accessibleSchoolIds()->contains($employeeMutation->origin_school_id);
     }
 }

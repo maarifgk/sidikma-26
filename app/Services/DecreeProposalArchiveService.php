@@ -44,7 +44,13 @@ class DecreeProposalArchiveService
     private function hasActiveConflict(DecreeProposal $proposal, string $connection): bool
     {
         $query = DecreeProposal::on($connection)
-            ->whereKeyNot($proposal->getKey());
+            ->whereKeyNot($proposal->getKey())
+            ->whereIn('status', [
+                DecreeProposal::STATUS_SUBMITTED,
+                DecreeProposal::STATUS_APPROVED,
+                DecreeProposal::STATUS_COMPLETED,
+                DecreeProposal::STATUS_REVISION,
+            ]);
 
         if (filled($proposal->employee_id)) {
             return $query->where('employee_id', $proposal->employee_id)->exists();

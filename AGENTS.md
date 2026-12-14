@@ -37,3 +37,30 @@ Saya ingin memeriksa laporan audit terlebih dahulu sebelum memutuskan perubahan 
 - Jalankan functional/regression testing hanya pada environment aman dan terisolasi.
 - Jangan mengklaim fungsi berhasil tanpa bukti test dan verifikasi.
 - Jangan memperbaiki seluruh defect sekaligus; ikuti urutan REC-01 sampai REC-12 dan hentikan pekerjaan bila prasyarat belum terpenuhi.
+
+## Kebijakan Pemulihan — Implementation First
+
+Mulai 14 Desember 2026, prioritaskan implementasi perbaikan source code aplikasi yang
+telah terbukti diperlukan. Testing digunakan sebagai alat validasi berbasis risiko,
+bukan sebagai tujuan untuk mengejar jumlah test PASS atau menyempurnakan testing
+infrastructure tanpa kebutuhan.
+
+- Gunakan targeted testing secukupnya; jangan mengulang audit, full regression, setup
+  Docker, atau perbaikan fixture yang tidak relevan.
+- Untuk satu masalah yang sama, batasi percobaan testing tambahan dan hentikan proses
+  yang hang atau tidak memberi bukti dalam timeout yang wajar. Catat hambatan spesifik
+  dan gunakan validasi alternatif yang sah bila tersedia.
+- Setiap file PHP yang diubah tetap wajib melalui PHP lint, pemeriksaan encoding,
+  karakter tersembunyi, `git diff --check`, dan analisis dampak shared component.
+- Setiap paket perbaikan independen yang memenuhi quality gate disiapkan sebagai paket
+  incremental 1–5 file, maksimal normal 10 file, untuk deployment manual oleh pemilik.
+- Status `SIAP DITINJAU` harus dipisahkan dari `READY TO DEPLOY`. Jangan menyatakan
+  siap production bila keamanan transaksi, kompatibilitas runtime, atau gate penting
+  belum terbukti.
+- Perubahan database production, `.env`, dependency, deployment, dan akses Hostinger
+  tetap memerlukan persetujuan khusus dan tidak dilakukan otomatis.
+- Modul presensi tetap dibekukan sepenuhnya. Jangan mengubah `AttendanceSetting.php`
+  atau source presensi.
+
+Traceability kebijakan: Recovery Task `REC-12-IMPLEMENTATION-FIRST`, Root Cause
+`RCA-012-RECOVERY-EFFICIENCY`, Defect `DEF-POLICY-001`.

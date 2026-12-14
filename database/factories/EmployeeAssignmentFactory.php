@@ -29,7 +29,9 @@ class EmployeeAssignmentFactory extends Factory
             'end_date' => null,
             'decree_number' => fake()->optional()->bothify('SK-####/????'),
             'decree_date' => fake()->optional()->dateTimeBetween('-5 years', 'now')?->format('Y-m-d'),
-            'decree_period' => fake()->optional()->randomElement(['2025/2026', '2026/2027']),
+            // REC-12 / RCA-003 / DEF-EMP-TEST-003:
+            // Keep generated fixtures within the EmployeeForm contract.
+            'decree_period' => fake()->optional()->randomElement(['Januari', 'Juli']),
             'status' => EmployeeAssignment::STATUS_ACTIVE,
             'is_primary' => false,
             'notes' => fake()->optional()->sentence(),

@@ -45,6 +45,15 @@ class DecreeProposalApprovalService
 
             abort_unless($actor->isAdminInduk() && $actor->can('update', $lockedProposal), 403);
 
+            if (! in_array($lockedProposal->status, [
+                DecreeProposal::STATUS_SUBMITTED,
+                DecreeProposal::STATUS_REJECTED,
+            ], true)) {
+                throw ValidationException::withMessages([
+                    'status' => 'Pengajuan sudah diproses dan tidak dapat disetujui ulang.',
+                ]);
+            }
+
             if (filled($lockedProposal->employee_id)) {
                 return $this->approveLegacy($lockedProposal, $actor, $connection);
             }

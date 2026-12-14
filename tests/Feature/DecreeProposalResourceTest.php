@@ -253,8 +253,19 @@ class DecreeProposalResourceTest extends TestCase
 
     public function test_record_actions_are_scoped_to_the_users_accessible_school(): void
     {
-        $proposal = new DecreeProposal;
+        $proposal = new DecreeProposal([
+            'status' => DecreeProposal::STATUS_SUBMITTED,
+        ]);
         $proposal->setRelation('employee', (new Employee)->forceFill(['school_id' => 2]));
+        $deletableProposal = new DecreeProposal([
+            'status' => DecreeProposal::STATUS_SUBMITTED,
+        ]);
+        $deletableProposal->setRelation('employee', (new Employee)->forceFill(['school_id' => 2]));
+        $restorableProposal = (new DecreeProposal)->forceFill([
+            'status' => DecreeProposal::STATUS_REJECTED,
+            'deleted_at' => now(),
+        ]);
+        $restorableProposal->setRelation('employee', (new Employee)->forceFill(['school_id' => 2]));
         $policy = new DecreeProposalPolicy;
 
         $schoolAdmin = Mockery::mock(User::class);
@@ -264,14 +275,15 @@ class DecreeProposalResourceTest extends TestCase
         $schoolAdmin->shouldReceive('accessibleSchoolIds')->andReturn(collect([1]));
 
         $this->assertFalse($policy->update($schoolAdmin, $proposal));
-        $this->assertFalse($policy->delete($schoolAdmin, $proposal));
-        $this->assertFalse($policy->restore($schoolAdmin, $proposal));
+        $this->assertFalse($policy->delete($schoolAdmin, $deletableProposal));
+        $this->assertFalse($policy->restore($schoolAdmin, $restorableProposal));
         $this->assertTrue(Gate::forUser($this->admin)->allows('update', $proposal));
-        $this->assertTrue(Gate::forUser($this->admin)->allows('delete', $proposal));
-        $this->assertTrue(Gate::forUser($this->admin)->allows('restore', $proposal));
+        $this->assertTrue(Gate::forUser($this->admin)->allows('delete', $deletableProposal));
+        $this->assertTrue(Gate::forUser($this->admin)->allows('restore', $restorableProposal));
 
         $guru = Mockery::mock(User::class);
         $guru->shouldReceive('can')->andReturn(false);
+        $guru->shouldReceive('isAdminInduk')->andReturn(false);
         $this->assertFalse($policy->view($guru, $proposal));
         $this->assertFalse($policy->update($guru, $proposal));
         $this->assertFalse($policy->delete($guru, $proposal));

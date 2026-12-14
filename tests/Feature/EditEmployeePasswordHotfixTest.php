@@ -6,21 +6,69 @@ use App\Filament\Resources\Employees\Pages\EditEmployee;
 use App\Models\Employee;
 use App\Models\EmployeeAssignment;
 use App\Models\EmployeePosition;
+use App\Models\Foundation;
 use App\Models\Membership;
 use App\Models\School;
 use App\Models\User;
+use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Activitylog\Facades\Activity;
 use Tests\TestCase;
 
 class EditEmployeePasswordHotfixTest extends TestCase
 {
+    use RefreshDatabase {
+        restoreInMemoryDatabase as protected restoreFrameworkInMemoryDatabase;
+    }
+
+    /**
+     * REC-12 / RCA-003 / DEF-EMP-TEST-001:
+     * This database-backed regression must use the audited employee fixture.
+     * RefreshDatabase methods take precedence over the base test helper, so
+     * delegate the migration and PDO-rebind hooks explicitly.
+     */
+    protected function migrateFreshUsing()
+    {
+        return parent::migrateFreshUsing();
+    }
+
+    protected function migrateDatabases()
+    {
+        parent::migrateDatabases();
+    }
+
+    protected function restoreInMemoryDatabase()
+    {
+        $this->restoreFrameworkInMemoryDatabase();
+        $this->rebindNamedTestPdo();
+    }
+
     private const OLD_PASSWORD = 'PasswordLama-2026!';
 
     private const NEW_PASSWORD = 'PasswordBaru-2026!';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->seed(RolePermissionSeeder::class);
+
+        // REC-12 / RCA-003 / DEF-EMP-TEST-001:
+        // Provide the parent records required by sidikma_induk lookups.
+        $foundation = Foundation::factory()->create();
+        School::query()->create([
+            'foundation_id' => $foundation->getKey(),
+            'name' => 'Sekolah Fixture Employee Password',
+            'npsn' => '99000001',
+            'school_level' => 'MI',
+            'is_active' => true,
+        ]);
+        EmployeePosition::factory()->create();
+    }
 
     protected function beginIsolatedTransactions(): void
     {

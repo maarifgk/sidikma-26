@@ -12,15 +12,15 @@ use App\Models\Foundation;
 use App\Models\School;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
+use Tests\Concerns\UsesRec11EmployeeFixture;
 use Tests\TestCase;
 
 class EmployeeActivityRequestResourceTest extends TestCase
 {
-    use RefreshDatabase;
+    use UsesRec11EmployeeFixture;
 
     private User $admin;
 
@@ -65,8 +65,11 @@ class EmployeeActivityRequestResourceTest extends TestCase
 
         $this->get(EmployeeActivityRequestResource::getUrl(panel: 'admin', isAbsolute: false))
             ->assertOk()
-            ->assertSee('PERMOHONAN AKTIVASI GURU')
-            ->assertSee('DOKUMEN UNTUK MENGAJUKAN PERMOHONAN AKTIVASI TIDAK AKTIF')
+            // REC-12 / RCA-012 / DEF-EMP-TEST-002:
+            // The resource handles deactivation requests; these assertions
+            // previously used stale activation labels.
+            ->assertSee('PERMOHONAN PENONAKTIFAN GURU DAN PEGAWAI')
+            ->assertSee('DOKUMEN UNTUK MENGAJUKAN PENGAJUAN PENONAKTIFAN GURU DAN PEGAWAI')
             ->assertSee('TMT Non Aktif')
             ->assertSee('Permohonan')
             ->assertSee('Ajukan')
@@ -74,10 +77,9 @@ class EmployeeActivityRequestResourceTest extends TestCase
 
         $this->get(EmployeeActivityRequestResource::getUrl('create', panel: 'admin', isAbsolute: false))
             ->assertOk()
-            ->assertSee('Input Data Permohonan Aktivasi')
+            ->assertSee('Input Data Pengajuan Penonaktifan')
             ->assertSee('NAMA LENGKAP DAN GELAR')
-            ->assertSee('ASAL MADRASAH/SEKOLAH')
-            ->assertSee('TMT TIDAK AKTIF')
+            ->assertSee('TANGGAL MULAI TIDAK AKTIF')
             ->assertSee('UPLOAD SURAT PERMOHONAN (PDF)');
     }
 

@@ -2,6 +2,7 @@
 <phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
          bootstrap="vendor/autoload.php"
+         cacheDirectory="storage/testing/phpunit"
          colors="true"
 >
     <testsuites>
@@ -24,12 +25,13 @@
         <env name="BROADCAST_CONNECTION" value="null"/>
         <env name="CACHE_STORE" value="array"/>
         <env name="DB_CONNECTION" value="sqlite"/>
-        <env name="DB_DATABASE" value="database/testing-usulan-sk-v9.sqlite"/>
+        <env name="DB_DATABASE" value="database/testing-controlled.sqlite"/>
         <env name="DB_URL" value=""/>
         <env name="SIDIKMA_DB_CONNECTION" value="sqlite"/>
-        <env name="SIDIKMA_DB_DATABASE" value="database/testing-usulan-sk-v9.sqlite"/>
+        <env name="SIDIKMA_DB_DATABASE" value="database/testing-controlled.sqlite"/>
         <env name="SIDIKMA_DB_URL" value=""/>
         <env name="MAIL_MAILER" value="array"/>
+        <env name="LOG_CHANNEL" value="stderr"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>

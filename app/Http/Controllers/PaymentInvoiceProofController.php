@@ -40,7 +40,7 @@ class PaymentInvoiceProofController extends Controller
             'transaction' => $transaction,
             'logoData' => $logoData,
             'reference' => $reference,
-        ])->setPaper('a5', 'portrait');
+        ])->setPaper('a5', 'landscape');
 
         return response($pdf->output(), 200, [
             'Content-Type' => 'application/pdf',

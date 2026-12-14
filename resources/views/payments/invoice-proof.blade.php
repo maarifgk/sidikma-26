@@ -73,11 +73,48 @@
         .footer {
             border-top: 1px solid #c9c9c9;
             color: #555555;
-            font-size: 8pt;
+            font-size: 0;
             margin-top: 22px;
             padding-top: 7px;
             text-align: center;
         }
+        .footer::after {
+            content: "SIDIKMA - Dokumen resmi bukti pembayaran";
+            font-size: 8pt;
+        }
+    </style>
+    <style>
+        @page { size: A5 landscape; margin: 10mm 12mm 8mm; }
+        * { box-sizing: border-box; }
+        body { background: #fff; color: #111; font-family: "Times New Roman", Times, serif; font-size: 10pt; line-height: 1.25; }
+        .receipt { border: 1px solid #d2d8d5; min-height: 126mm; overflow: hidden; position: relative; }
+        .accent { background: #087f5b; height: 4px; width: 100%; }
+        .watermark { height: 105px; left: 53%; opacity: .055; position: absolute; top: 39%; width: 105px; }
+        .header { border-bottom: 1px solid #d2d8d5; padding: 13px 18px 10px; position: relative; }
+        .header-grid, .title-row, .body-grid, .field-grid { width: 100%; }
+        .header-left { width: 62%; }
+        .header-right { color: #555; font-size: 8.5pt; line-height: 1.35; text-align: right; width: 38%; }
+        .logo { height: 34px; margin-right: 8px; vertical-align: middle; }
+        .brand { color: #111; display: inline-block; font-size: 16pt; font-weight: bold; letter-spacing: .5px; vertical-align: middle; }
+        .institution { font-size: 9.5pt; font-weight: bold; margin-top: 5px; }
+        .contact { margin-top: 2px; }
+        .content { padding: 13px 18px 10px; position: relative; }
+        .title-block { width: 65%; }
+        .title { font-size: 19pt; font-weight: bold; letter-spacing: .8px; line-height: 1; margin: 0; }
+        .subtitle { color: #555; font-size: 9pt; margin-top: 5px; }
+        .status-block { text-align: right; vertical-align: top; width: 35%; }
+        .status { border: 1px solid #087f5b; color: #111; display: inline-block; font-size: 10pt; font-weight: bold; letter-spacing: 1.2px; margin: 0; padding: 5px 13px; width: auto; }
+        .body-grid { margin-top: 15px; }
+        .details { padding-right: 18px; vertical-align: top; width: 66%; }
+        .amount-panel { border-left: 1px solid #087f5b; padding: 9px 0 9px 18px; vertical-align: top; width: 34%; }
+        .field { border-bottom: 1px solid #e1e4e2; padding: 5px 0; vertical-align: top; width: 50%; }
+        .field + .field { padding-left: 14px; }
+        .label { color: #555; display: block; font-size: 8.5pt; margin-bottom: 2px; }
+        .value { font-size: 10.5pt; font-weight: bold; }
+        .amount-label { color: #555; font-size: 9pt; }
+        .amount { color: #111; font-size: 20pt; font-weight: bold; line-height: 1.05; margin: 7px 0 10px; }
+        .amount-note { border-top: 1px solid #e1e4e2; color: #555; font-size: 8.5pt; padding-top: 7px; }
+        .footer { border-top: 1px solid #d2d8d5; color: #555; font-size: 8pt; margin: 0 18px; padding: 7px 0 8px; text-align: center; }
     </style>
 </head>
 <body>

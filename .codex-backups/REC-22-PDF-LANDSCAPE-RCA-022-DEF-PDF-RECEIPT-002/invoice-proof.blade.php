@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <title>Bukti Pembayaran {{ $invoice->invoice_number }}</title>
+<style>
+        @page { size: A5 portrait; margin: 14mm 15mm 12mm; }
+        body {
+            background: #ffffff;
+            color: #111111;
+            font-family: "Times New Roman", Times, serif;
+            font-size: 10.5pt;
+            line-height: 1.35;
+        }
+        .header {
+            border-bottom: 1px solid #087f5b;
+            padding-bottom: 9px;
+            text-align: center;
+        }
+        .logo { height: 40px; margin-bottom: 4px; }
+        .brand {
+            color: #111111;
+            font-size: 16pt;
+            font-weight: bold;
+            letter-spacing: .6px;
+        }
+        .subbrand { font-size: 9.5pt; font-weight: bold; }
+        h1 {
+            color: #111111;
+            font-size: 19pt;
+            font-weight: bold;
+            letter-spacing: .7px;
+            margin: 16px 0 5px;
+            text-align: center;
+        }
+        .receipt-kicker {
+            color: #555555;
+            font-size: 9pt;
+            text-align: center;
+        }
+        .status {
+            border: 1px solid #087f5b;
+            color: #111111;
+            display: block;
+            font-size: 10pt;
+            font-weight: bold;
+            letter-spacing: 1px;
+            margin: 13px auto 10px;
+            padding: 5px 12px;
+            text-align: center;
+            width: 82px;
+        }
+        table {
+            border-collapse: collapse;
+            margin-top: 10px;
+            width: 100%;
+        }
+        td {
+            border-bottom: 1px solid #c9c9c9;
+            padding: 6px 5px;
+            vertical-align: top;
+        }
+        td:first-child {
+            font-weight: bold;
+            width: 39%;
+        }
+        td:last-child { font-weight: normal; }
+        .amount {
+            color: #111111;
+            font-size: 16pt;
+            font-weight: bold;
+        }
+        .footer {
+            border-top: 1px solid #c9c9c9;
+            color: #555555;
+            font-size: 0;
+            margin-top: 22px;
+            padding-top: 7px;
+            text-align: center;
+        }
+        .footer::after {
+            content: "SIDIKMA - Dokumen resmi bukti pembayaran";
+            font-size: 8pt;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        @if ($logoData)
+            <img class="logo" src="{{ $logoData }}" alt="Logo SIDIKMA">
+        @endif
+        <div class="brand">SIDIKMA</div>
+        <div class="subbrand">LP. MA'ARIF NU PCNU GUNUNGKIDUL</div>
+    </div>
+
+    <h1>BUKTI PEMBAYARAN</h1>
+    <div class="receipt-kicker">Dokumen resmi pembayaran SIDIKMA</div>
+    <div class="status">LUNAS</div>
+
+    <table>
+        <tr><td>Nomor Invoice</td><td>{{ $invoice->invoice_number }}</td></tr>
+        <tr><td>Nama Sekolah/Madrasah</td><td>{{ $invoice->school?->name ?? '-' }}</td></tr>
+        <tr><td>Jenis Pembayaran</td><td>{{ $invoice->description ?: '-' }}</td></tr>
+        <tr><td>Tahun</td><td>{{ $invoice->academic_year ?: '-' }}</td></tr>
+        <tr><td>Periode</td><td>{{ $invoice->due_date?->format('d-m-Y') ?? '-' }}</td></tr>
+        <tr><td>Nominal Pembayaran</td><td class="amount">Rp {{ number_format((float) $invoice->amount, 0, ',', '.') }}</td></tr>
+        <tr><td>Tanggal Pembayaran</td><td>{{ $invoice->paid_at?->format('d-m-Y H:i') ?? '-' }}</td></tr>
+        <tr><td>Metode Pembayaran</td><td>{{ $invoice->paymentMethodLabel() }}</td></tr>
+        @if ($reference)
+            <tr><td>Referensi Transaksi</td><td>{{ $reference }}</td></tr>
+        @endif
+    </table>
+
+    <div class="footer">© SIDIKMA - Dokumen resmi bukti pembayaran</div>
+</body>
+</html>

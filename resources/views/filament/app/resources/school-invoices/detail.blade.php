@@ -1,6 +1,59 @@
-<div style="display: grid; gap: 1rem;">
+<style>
+    .sidikma-invoice-detail {
+        color: #102a43;
+        display: grid;
+        gap: 1rem;
+        font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+    }
+    .sidikma-invoice-detail .fi-section {
+        border: 1px solid #d9e3e8;
+        border-radius: 0.9rem;
+        box-shadow: 0 8px 22px rgba(16, 42, 67, 0.05);
+    }
+    .sidikma-invoice-detail h2 {
+        color: #102a43;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+    }
+    .sidikma-invoice-detail table th {
+        color: #36566c;
+        font-size: 0.76rem;
+        font-weight: 600;
+    }
+    .sidikma-invoice-detail table td {
+        font-size: 0.86rem;
+        font-weight: 450;
+    }
+    .sidikma-invoice-detail .sidikma-invoice-action {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        border-radius: 0.55rem;
+        font-weight: 600;
+        padding: 0.65rem 0.9rem;
+        text-decoration: none;
+    }
+    .sidikma-invoice-detail .sidikma-invoice-action--back {
+        background: #f1f5f9;
+        color: #36566c;
+    }
+    .sidikma-invoice-detail .sidikma-invoice-action--download {
+        background: #059669;
+        color: #fff;
+    }
+    .sidikma-invoice-detail .sidikma-invoice-action:focus-visible {
+        outline: 3px solid rgba(37, 99, 235, 0.25);
+        outline-offset: 2px;
+    }
+    @media (max-width: 640px) {
+        .sidikma-invoice-detail .fi-section { border-radius: 0.7rem; padding: 0.9rem !important; }
+        .sidikma-invoice-detail table { min-width: 42rem !important; }
+    }
+</style>
+
+<div class="sidikma-invoice-detail">
     <div class="fi-section" style="padding: 1.25rem;">
-        <a href="{{ $backUrl }}" style="display: inline-block; margin-bottom: 1rem; color: #047857; font-weight: 600;">Kembali</a>
+<a class="sidikma-invoice-action sidikma-invoice-action--back" href="{{ $backUrl }}" style="margin-bottom: 1rem;">&larr; Kembali</a>
         <h2 style="font-size: 1.35rem; font-weight: 700;">Detail Invoice</h2>
         <p style="opacity: 0.7;">{{ $invoice->school?->name ?? '-' }}</p>
     </div>
@@ -89,7 +142,7 @@
 
     @if ($paymentProofUrl)
         <div class="fi-section" style="padding: 1.25rem;">
-            <a href="{{ $paymentProofUrl }}" target="_blank" rel="noopener" style="display: inline-block; padding: 0.7rem 1rem; border-radius: 0.5rem; background: #059669; color: white; font-weight: 600;">Download Bukti Pembayaran</a>
+<a class="sidikma-invoice-action sidikma-invoice-action--download" href="{{ $paymentProofUrl }}" target="_blank" rel="noopener">&darr; Download Bukti Pembayaran</a>
         </div>
     @elseif ($invoice->status === \App\Models\PaymentInvoice::STATUS_PAID)
         <div class="fi-section" style="padding: 1.25rem; opacity: 0.7;">Bukti pembayaran belum tersedia.</div>

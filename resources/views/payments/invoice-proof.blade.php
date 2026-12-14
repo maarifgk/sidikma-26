@@ -3,8 +3,17 @@
 <head>
     <meta charset="utf-8">
     <title>Bukti Pembayaran {{ $invoice->invoice_number }}</title>
-    <style>
-        @page { margin: 14mm; }
+<style>
+    body { line-height: 1.45; }
+    .brand { font-size: 16pt; font-weight: 700; letter-spacing: .4px; }
+    .subbrand { font-size: 8.5pt; font-weight: 600; }
+    h1 { font-size: 17pt; font-weight: 700; letter-spacing: 1px; }
+    .status { font-weight: 700; letter-spacing: .8px; margin-bottom: 8px; }
+    table { margin-top: 12px; }
+    td:first-child { font-weight: 600; }
+    td:last-child { font-weight: 500; }
+    .amount { font-weight: 700; }
+@page { size: A5 portrait; margin: 14mm; }
         body { color: #17352d; font-family: DejaVu Sans, sans-serif; font-size: 10pt; }
         .header { border-bottom: 2px solid #087f5b; padding-bottom: 8px; text-align: center; }
         .logo { height: 42px; margin-bottom: 4px; }

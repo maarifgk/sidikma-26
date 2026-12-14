@@ -1,4 +1,77 @@
-<div style="display: grid; gap: 1rem;">
+<style>
+    .sidikma-invoice-page {
+        --invoice-ink: #102a43;
+        --invoice-muted: #587083;
+        --invoice-line: #d9e3e8;
+        --invoice-blue: #2563eb;
+        --invoice-green: #059669;
+        --invoice-red: #dc2626;
+        color: var(--invoice-ink);
+        display: grid;
+        gap: 1.15rem;
+        font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+    }
+    .sidikma-invoice-page .fi-section,
+    .sidikma-invoice-page .fi-ta-ctn {
+        border: 1px solid var(--invoice-line);
+        border-radius: 0.9rem;
+        box-shadow: 0 8px 22px rgba(16, 42, 67, 0.05);
+    }
+    .sidikma-invoice-page h2 {
+        color: var(--invoice-ink);
+        font-size: 1.05rem;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+    }
+    .sidikma-invoice-page p,
+    .sidikma-invoice-page span {
+        color: var(--invoice-muted);
+    }
+    .sidikma-invoice-page table th {
+        color: #36566c;
+        font-size: 0.76rem;
+        font-weight: 600;
+    }
+    .sidikma-invoice-page table td {
+        font-size: 0.86rem;
+        font-weight: 450;
+    }
+    .sidikma-invoice-stat {
+        position: relative;
+        overflow: hidden;
+        border-top: 3px solid transparent !important;
+    }
+    .sidikma-invoice-stat strong {
+        color: var(--invoice-ink);
+        font-size: 1.2rem;
+        font-weight: 700;
+    }
+    .sidikma-invoice-stat--total { border-top-color: var(--invoice-blue) !important; background: #f5f8ff; }
+    .sidikma-invoice-stat--total svg { color: var(--invoice-blue); }
+    .sidikma-invoice-stat--paid { border-top-color: var(--invoice-green) !important; background: #f3fbf7; }
+    .sidikma-invoice-stat--paid svg { color: var(--invoice-green); }
+    .sidikma-invoice-stat--unpaid { border-top-color: var(--invoice-red) !important; background: #fff6f6; }
+    .sidikma-invoice-stat--unpaid svg { color: var(--invoice-red); }
+    .sidikma-invoice-period {
+        border: 1px solid #cfe0e8;
+        border-radius: 0.65rem;
+        color: var(--invoice-ink);
+        font-weight: 600;
+    }
+    .sidikma-invoice-page a:focus-visible,
+    .sidikma-invoice-page select:focus-visible {
+        outline: 3px solid rgba(37, 99, 235, 0.25);
+        outline-offset: 2px;
+    }
+    @media (max-width: 640px) {
+        .sidikma-invoice-page { gap: 0.85rem; }
+        .sidikma-invoice-page .fi-section { border-radius: 0.7rem; padding: 0.9rem !important; }
+        .sidikma-invoice-page table { min-width: 42rem !important; }
+        .sidikma-invoice-stat strong { font-size: 1.05rem; }
+    }
+</style>
+
+<div class="sidikma-invoice-page">
     <section class="fi-section" style="padding: 1rem 1.25rem; overflow-x: auto;">
         <div style="margin-bottom: 0.85rem;">
             <h2 style="font-size: 1.15rem; font-weight: 700;">Informasi Pembayaran Aplikasi SIDIKMA</h2>
@@ -31,7 +104,7 @@
             @if (count($iuranPeriods) > 0)
                 <label style="min-width: min(100%, 22rem);">
                     <span style="display: block; margin-bottom: 0.35rem; font-size: 0.8rem; opacity: 0.7;">Periode pembayaran</span>
-                    <select wire:model.live="selectedIuranPeriod" style="width: 100%; border: 1px solid #d1d5db; border-radius: 0.5rem; padding: 0.6rem 0.75rem; background: white;">
+                    <select class="sidikma-invoice-period" wire:model.live="selectedIuranPeriod" style="width: 100%; padding: 0.6rem 0.75rem; background: white;">
                         @foreach ($iuranPeriods as $periodKey => $period)
                             <option value="{{ $periodKey }}">{{ $period['label'] }}</option>
                         @endforeach
@@ -97,11 +170,11 @@
 
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem;">
         @foreach ([
-            ['label' => 'Total Tagihan', 'value' => $totalAmount, 'icon' => 'heroicon-o-banknotes'],
-            ['label' => 'Sudah Lunas', 'value' => $paidAmount, 'icon' => 'heroicon-o-check-circle'],
-            ['label' => 'Belum Lunas', 'value' => $unpaidAmount, 'icon' => 'heroicon-o-clock'],
+            ['label' => 'Total Tagihan', 'value' => $totalAmount, 'icon' => 'heroicon-o-banknotes', 'class' => 'sidikma-invoice-stat--total'],
+            ['label' => 'Sudah Lunas', 'value' => $paidAmount, 'icon' => 'heroicon-o-check-circle', 'class' => 'sidikma-invoice-stat--paid'],
+            ['label' => 'Belum Lunas', 'value' => $unpaidAmount, 'icon' => 'heroicon-o-clock', 'class' => 'sidikma-invoice-stat--unpaid'],
         ] as $card)
-            <div class="fi-section" style="padding: 1rem 1.25rem; display: flex; align-items: center; gap: 1rem;">
+            <div class="fi-section sidikma-invoice-stat {{ $card['class'] }}" style="padding: 1rem 1.25rem; display: flex; align-items: center; gap: 1rem;">
                 <x-filament::icon :icon="$card['icon']" style="width: 2rem; height: 2rem;" />
                 <div>
                     <span style="display: block; font-size: 0.8rem; opacity: 0.7;">{{ $card['label'] }}</span>

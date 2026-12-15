@@ -5,7 +5,6 @@ namespace App\Filament\Resources\SchoolInvoices\Tables;
 use App\Filament\Resources\SchoolInvoices\SchoolInvoiceResource;
 use App\Filament\Resources\Billings\Tables\BillingsTable;
 use App\Models\PaymentInvoice;
-use App\Models\PaymentTransaction;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
@@ -58,8 +57,10 @@ class SchoolInvoicesTable
                     ->color('success')
                     ->url(fn (PaymentInvoice $record): string => route('school-invoices.proof', $record))
                     ->openUrlInNewTab()
-                    ->visible(fn (PaymentInvoice $record): bool => $record->transactions()->where('status', PaymentTransaction::STATUS_PAID)->exists()
-                        && ($record->status !== PaymentInvoice::STATUS_PAID || $record->paid_at !== null)),
+                    ->visible(fn (PaymentInvoice $record): bool => in_array($record->status, [
+                        PaymentInvoice::STATUS_PAID,
+                        PaymentInvoice::STATUS_UNPAID,
+                    ], true)),
             ])
             ->recordActionsColumnLabel('Aksi')
             ->defaultSort('created_at', 'desc')

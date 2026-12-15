@@ -12,6 +12,8 @@ $cases = [
     ['unpaid', App\Models\PaymentInvoice::STATUS_UNPAID, 150000, null, 'BELUM LUNAS'],
     ['partial', App\Models\PaymentInvoice::STATUS_UNPAID, 150000, 100000, 'SEBAGIAN LUNAS'],
 ];
+$only = $argv[1] ?? null;
+$cases = array_values(array_filter($cases, static fn (array $case): bool => $only === null || $case[0] === $only));
 
 foreach ($cases as [$name, $status, $amount, $paidAmount, $expectedStatus]) {
     $invoice = new App\Models\PaymentInvoice([

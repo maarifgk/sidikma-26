@@ -16,7 +16,7 @@
     .title-main { width: 78%; }
     .title-status { width: 22%; text-align: right; }
     h1 { font-size: 20pt; line-height: 1.05; font-weight: bold; margin: 0; }
-    .status { display: inline-block; border: 0.8pt solid #087653; padding: 1.4mm 5mm; background: #eef7f1; font-weight: bold; font-size: 11pt; letter-spacing: 0.6pt; }
+    .status { display: inline-block; border: 0.8pt solid #087653; padding: 1.1mm 3.5mm; background: #eef7f1; font-weight: bold; font-size: 10pt; letter-spacing: 0.2pt; white-space: nowrap; }
     .status-unpaid { border-color: #b42318; background: #fff1f0; color: #b42318; }
     .details { margin-top: 0.5mm; }
     .details td { border: 0.55pt solid #a7bdb1; vertical-align: top; padding: 1mm 1.5mm; word-wrap: break-word; }
@@ -56,7 +56,11 @@
         return '';
     };
     $description = trim((string) $invoice->description);
-    $isPaid = $invoice->status === \App\Models\PaymentInvoice::STATUS_PAID;
+    $invoiceAmount = (float) $invoice->amount;
+    $paidAmount = (float) ($paidAmount ?? 0);
+    $remainingAmount = (float) ($remainingAmount ?? max(0, $invoiceAmount - $paidAmount));
+    $isPaid = $invoice->status === \App\Models\PaymentInvoice::STATUS_PAID || $remainingAmount <= 0;
+    $isPartial = ! $isPaid && $paidAmount > 0;
     $period = 'Tidak tercatat';
     // A due date is not a billing period. Only show an explicit period in the description.
     if (preg_match('/\b(Januari|Februari|Maret|April|Mei|Juni|Juli|Agustus|September|Oktober|November|Desember)\s*(?:-|–|—|s\/d|sampai)\s*(Januari|Februari|Maret|April|Mei|Juni|Juli|Agustus|September|Oktober|November|Desember)\s+(\d{4})\b/iu', $description, $periodMatch)) {
@@ -64,15 +68,12 @@
     }
     $method = $invoice->payment_method === \App\Models\PaymentInvoice::METHOD_QRIS ? 'Online QRIS Midtrans' : trim((string) $invoice->paymentMethodLabel());
     if ($method === '' || $method === '-') $method = 'Tidak tercatat';
-    $paidDate = $invoice->paid_at ?? ($transaction?->transacted_at ?? null);
-    $invoiceAmount = (float) $invoice->amount;
-    $paidAmount = (float) ($paidAmount ?? 0);
-    $remainingAmount = (float) ($remainingAmount ?? max(0, $invoiceAmount - $paidAmount));
-    $receiptAmount = $paidAmount;
-    $isPartial = ! $isPaid && $paidAmount > 0;
+    $paidDate = ($paidAt ?? null) ?: ($paidAmount > 0 ? ($invoice->paid_at ?? ($transaction?->transacted_at ?? null)) : null);
+    // The panel identifies the official invoice amount; payment totals are shown in the detail row.
+    $receiptAmount = $invoiceAmount;
     $terbilang = ucfirst($spell((int) round($receiptAmount, 0, PHP_ROUND_HALF_UP))).' rupiah';
 @endphp
-<div class="receipt{{ strlen($description) > 120 || strlen((string) ($invoice->school?->name ?? '')) > 55 || strlen((string) $reference) > 32 ? ' compact' : '' }}">
+<div class="receipt{{ strlen($description) > 120 || strlen((string) ($invoice->school?->name ?? '')) > 55 || strlen((string) $reference) > 32 || (! $isPaid && $paidAmount <= 0) ? ' compact' : '' }}">
     @if ($logoData)
         <img class="watermark" src="{{ $logoData }}" alt="">
     @endif
@@ -90,8 +91,7 @@
         <tr><td class="label">Untuk Pembayaran</td><td colspan="3">{{ $description !== '' ? $description : 'Tidak tercatat' }}</td></tr>
         <tr><td class="label">Periode</td><td>{{ $period }}</td><td class="label">Referensi Transaksi</td><td>{{ $reference ?: 'Tidak tercatat' }}</td></tr>
         <tr><td class="label">Metode Pembayaran</td><td colspan="3">{{ $method }}</td></tr>
-        <tr><td class="label">Total Tagihan</td><td>Rp {{ number_format($invoiceAmount, 0, ',', '.') }}</td><td class="label">Total Dibayar</td><td>Rp {{ number_format($paidAmount, 0, ',', '.') }}</td></tr>
-        <tr><td class="label">Sisa Tagihan</td><td colspan="3">Rp {{ number_format($remainingAmount, 0, ',', '.') }}</td></tr>
+        <tr><td class="label">Tagihan / Dibayar / Sisa</td><td colspan="3">Rp {{ number_format($invoiceAmount, 0, ',', '.') }} / Rp {{ number_format($paidAmount, 0, ',', '.') }} / Rp {{ number_format($remainingAmount, 0, ',', '.') }}</td></tr>
     </table>
     <table class="payment-total">
         <colgroup><col style="width:36%"><col style="width:64%"></colgroup>
@@ -100,6 +100,11 @@
             <td class="words-box"><div class="words-label">Terbilang</div><div class="words">{{ $terbilang }}</div></td>
         </tr>
     </table>
+    @if (! $isPaid && $paidAmount <= 0)
+        <div style="color:#b42318;font-weight:bold;font-size:9.5pt;margin-top:1.2mm;text-align:center;">
+            Dokumen ini merupakan informasi tagihan dan bukan bukti pembayaran yang telah diterima.
+        </div>
+    @endif
     <div class="footer">Copyright &copy; app.sidikma.id<br>Dokumen Resmi Bukti Pembayaran</div>
 </div>
 </body>

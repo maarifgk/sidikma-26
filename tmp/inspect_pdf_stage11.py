@@ -2,13 +2,13 @@ import os
 import sys
 from pathlib import Path
 
-import fitz
+import pymupdf as fitz
 
 root = Path(__file__).resolve().parents[1]
 expected = {
-    'receipt-paid.pdf': ['LUNAS', 'Total Tagihan', 'Total Dibayar', 'Sisa Tagihan', 'Rp 150.000', 'Seratus lima puluh ribu rupiah'],
-    'receipt-partial.pdf': ['SEBAGIAN LUNAS', 'Total Tagihan', 'Total Dibayar', 'Sisa Tagihan', 'Rp 150.000', 'Rp 100.000', 'Rp 50.000', 'Seratus ribu rupiah'],
-    'receipt-unpaid.pdf': ['BELUM LUNAS', 'Total Tagihan', 'Total Dibayar', 'Sisa Tagihan', 'Rp 150.000', 'Nol rupiah'],
+    'receipt-paid.pdf': ['LUNAS', 'Tagihan / Dibayar / Sisa', '150.000 / Rp 150.000 / Rp 0', 'Seratus lima puluh ribu rupiah'],
+    'receipt-partial.pdf': ['SEBAGIAN LUNAS', 'Tagihan / Dibayar / Sisa', '150.000 / Rp 100.000 / Rp 50.000', 'Seratus ribu rupiah'],
+    'receipt-unpaid.pdf': ['BELUM LUNAS', 'Tagihan / Dibayar / Sisa', '150.000 / Rp 0 / Rp 150.000', 'Nol rupiah'],
 }
 
 for filename, needles in expected.items():

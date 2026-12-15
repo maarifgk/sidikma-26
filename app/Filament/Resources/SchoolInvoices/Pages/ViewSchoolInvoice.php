@@ -5,7 +5,6 @@ namespace App\Filament\Resources\SchoolInvoices\Pages;
 use App\Filament\Pages\ViewRecord;
 use App\Filament\Resources\SchoolInvoices\SchoolInvoiceResource;
 use App\Models\PaymentInvoice;
-use App\Models\PaymentTransaction;
 use App\Services\Payments\IuranInvoiceDetailService;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
@@ -69,11 +68,10 @@ class ViewSchoolInvoice extends ViewRecord
 
     private function paymentProofUrl(PaymentInvoice $invoice): ?string
     {
-        if (! $invoice->transactions()->where('status', PaymentTransaction::STATUS_PAID)->exists()) {
-            return null;
-        }
-
-        if ($invoice->status === PaymentInvoice::STATUS_PAID && $invoice->paid_at === null) {
+        if (! in_array($invoice->status, [
+            PaymentInvoice::STATUS_PAID,
+            PaymentInvoice::STATUS_UNPAID,
+        ], true)) {
             return null;
         }
 

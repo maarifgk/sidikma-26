@@ -23,34 +23,40 @@ class PaymentInvoiceProofController extends Controller
         ], true), 404);
 
         $invoice->load(['school', 'transactions']);
-        // REC-12 / RCA-012 / DEF-PAYMENT-RECEIPT-002:
-        // A receipt is valid only when at least one paid transaction exists.
         $paidTransactions = $invoice->transactions
             ->where('status', PaymentTransaction::STATUS_PAID)
             ->sortByDesc(fn (PaymentTransaction $item): int => $item->transacted_at?->getTimestamp() ?? $item->getKey())
             ->values();
-        abort_unless($paidTransactions->isNotEmpty(), 404);
         $transaction = $paidTransactions->first();
-        $paidAmount = (float) $paidTransactions->sum(fn (PaymentTransaction $item): float => (float) $item->amount);
-        $remainingAmount = max(0.0, (float) $invoice->amount - $paidAmount);
-
-        if ($invoice->status === PaymentInvoice::STATUS_PAID) {
-            abort_unless($invoice->paid_at !== null, 404);
-        }
+        $invoiceAmount = (float) $invoice->amount;
+        $transactionPaidAmount = (float) $paidTransactions->sum(fn (PaymentTransaction $item): float => (float) $item->amount);
+        $isSettled = $invoice->status === PaymentInvoice::STATUS_PAID
+            || $invoice->paid_at !== null
+            || $transactionPaidAmount >= $invoiceAmount;
+        $paidAmount = $isSettled
+            ? $invoiceAmount
+            : min($invoiceAmount, max(0.0, $transactionPaidAmount));
+        $remainingAmount = $isSettled ? 0.0 : max(0.0, $invoiceAmount - $paidAmount);
 
         $logoPath = public_path('images/sidikma-header-logo.png');
         $logoData = is_file($logoPath)
             ? 'data:image/png;base64,'.base64_encode((string) file_get_contents($logoPath))
             : null;
-        $reference = $transaction?->gateway_order_id
-            ?: $transaction?->midtrans_transaction_id
-            ?: $transaction?->legacy_payment_id;
+        $reference = $paidAmount > 0
+            ? ($transaction?->gateway_order_id
+                ?: $transaction?->midtrans_transaction_id
+                ?: $transaction?->legacy_payment_id)
+            : null;
+        $paidAt = $paidAmount > 0
+            ? ($invoice->paid_at ?? $transaction?->transacted_at)
+            : null;
 
         $pdf = Pdf::loadView('payments.invoice-proof', [
             'invoice' => $invoice,
             'transaction' => $transaction,
             'paidAmount' => $paidAmount,
             'remainingAmount' => $remainingAmount,
+            'paidAt' => $paidAt,
             'logoData' => $logoData,
             'reference' => $reference,
         ])->setPaper('a5', 'landscape');

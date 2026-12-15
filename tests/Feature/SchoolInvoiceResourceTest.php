@@ -87,7 +87,9 @@ class SchoolInvoiceResourceTest extends TestCase
             ->assertCanSeeTableRecords([$this->paidInvoice, $this->unpaidInvoice])
             ->assertCanNotSeeTableRecords([$this->otherInvoice])
             ->assertTableActionVisible('pay', $this->unpaidInvoice)
-            ->assertTableActionHidden('pay', $this->paidInvoice);
+            ->assertTableActionHidden('pay', $this->paidInvoice)
+            ->assertTableActionVisible('downloadProof', $this->paidInvoice)
+            ->assertTableActionVisible('downloadProof', $this->unpaidInvoice);
 
         $this->get(SchoolInvoiceResource::getUrl(panel: 'app', isAbsolute: false))
             ->assertOk()
@@ -218,10 +220,11 @@ class SchoolInvoiceResourceTest extends TestCase
 
         $this->get(SchoolInvoiceResource::getUrl('view', ['record' => $this->unpaidInvoice], panel: 'app', isAbsolute: false))
             ->assertOk()
-            ->assertDontSee('Download Bukti Pembayaran');
+            ->assertSee('Download Bukti Pembayaran')
+            ->assertSee(route('school-invoices.proof', $this->unpaidInvoice));
     }
 
-    public function test_paid_and_unpaid_invoice_proof_pdf_is_available_only_for_valid_scoped_invoice(): void
+    public function test_paid_and_unpaid_invoice_proof_pdf_is_available_for_scoped_invoice(): void
     {
         PaymentTransaction::query()->create([
             'payment_invoice_id' => $this->paidInvoice->getKey(),
@@ -240,10 +243,22 @@ class SchoolInvoiceResourceTest extends TestCase
             ->assertHeader('Content-Type', 'application/pdf');
         $this->assertStringStartsWith('%PDF-', $response->getContent());
 
-        $this->get(route('school-invoices.proof', $this->unpaidInvoice))
-            ->assertNotFound();
+        $unpaidResponse = $this->get(route('school-invoices.proof', $this->unpaidInvoice));
+
+        $unpaidResponse->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF-', $unpaidResponse->getContent());
 
         $this->get(route('school-invoices.proof', $this->otherInvoice))
+            ->assertForbidden();
+    }
+
+    public function test_user_without_school_admin_role_cannot_download_invoice_proof(): void
+    {
+        $user = User::factory()->create(['is_active' => true]);
+
+        $this->actingAs($user)
+            ->get(route('school-invoices.proof', $this->unpaidInvoice))
             ->assertForbidden();
     }
 

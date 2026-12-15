@@ -108,11 +108,11 @@ class SchoolInvoiceResourceTest extends TestCase
             isAbsolute: false,
         ))
             ->assertOk()
-            ->assertSee('Detail Invoice')
+            ->assertSee('Detail Rincian Tagihan')
             ->assertSee('Lunas')
             ->assertSee('INV-SCHOOL-PAID')
             ->assertSee('Rincian Pembayaran IURAN')
-            ->assertSee('TOTAL KESELURUHAN')
+            ->assertSee('Data komponen IURAN pada Info Pembayaran belum tersedia')
             ->assertSee('Kembali')
             ->assertSee('Download Bukti Pembayaran');
 
@@ -186,8 +186,8 @@ class SchoolInvoiceResourceTest extends TestCase
 
         $this->get(SchoolInvoiceResource::getUrl(panel: 'app', isAbsolute: false))
             ->assertOk()
-            ->assertSee('Pembayaran IURAN Juli – Desember 2026')
-            ->assertSee('Pembayaran IURAN Januari – Juni 2025')
+            ->assertSee('2025/2026')
+            ->assertSee('JULI - DESEMBER 2026')
             ->assertSee('Rp 150.000')
             ->assertSee('Rp 100.000')
             ->assertSee('Rp 50.000')
@@ -275,7 +275,7 @@ class SchoolInvoiceResourceTest extends TestCase
 
         $this->get(SchoolInvoiceResource::getUrl('view', ['record' => $this->unpaidInvoice], panel: 'app', isAbsolute: false))
             ->assertOk()
-            ->assertSee('Simulasi berdasarkan data terkini')
+            ->assertSee('Komponen bersumber dari Info Pembayaran dan Data Kelembagaan tahun ajaran 2026/2027.')
             ->assertSee('Peserta Didik')
             ->assertSee('Guru Tetap Yayasan Non Sertifikasi')
             ->assertSee('Guru Tetap Yayasan Sertifikasi Inpassing')
@@ -285,7 +285,7 @@ class SchoolInvoiceResourceTest extends TestCase
             ->assertSee('Rp 96.000')
             ->assertSee('Rp 136.000')
             ->assertSee('Rp 64.000')
-            ->assertSee('Nominal invoice tetap mengikuti data PaymentInvoice');
+            ->assertSee('Nominal invoice resmi tidak diubah.');
 
         $this->assertSame(200000.0, (float) $this->unpaidInvoice->fresh()->amount);
     }

@@ -27,12 +27,11 @@ class BillingResource extends Resource
 
     public static function canViewAny(): bool
     {
-        return auth()->user()?->roles()
-            ->whereIn('name', [
-                User::ROLE_ADMIN_INDUK,
-                User::ROLE_ADMIN_SEKOLAH_MADRASAH,
-            ])
-            ->exists() ?? false;
+        return auth()->user()?->hasAnyRole([
+            User::ROLE_ADMIN_INDUK,
+            User::ROLE_ADMIN_SEKOLAH_MADRASAH,
+            User::ROLE_GURU_PEGAWAI,
+        ]) ?? false;
     }
 
     protected static ?string $modelLabel = 'Pembayaran';

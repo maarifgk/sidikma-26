@@ -3,7 +3,7 @@
         color: #102a43;
         display: grid;
         gap: 1rem;
-        font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+        font-family: Cambria, "Times New Roman", serif;
     }
     .sidikma-invoice-detail .fi-section {
         border: 1px solid #d9e3e8;
@@ -54,7 +54,7 @@
 <div class="sidikma-invoice-detail">
     <div class="fi-section" style="padding: 1.25rem;">
 <a class="sidikma-invoice-action sidikma-invoice-action--back" href="{{ $backUrl }}" style="margin-bottom: 1rem;">&larr; Kembali</a>
-        <h2 style="font-size: 1.35rem; font-weight: 700;">Detail Invoice</h2>
+        <h2 style="font-size: 1.35rem; font-weight: 700;">Detail Rincian Tagihan</h2>
         <p style="opacity: 0.7;">{{ $invoice->school?->name ?? '-' }}</p>
     </div>
 
@@ -75,8 +75,8 @@
 
         <div style="display: flex; justify-content: space-between; gap: 1rem; padding-top: 0.25rem;">
             <span style="opacity: 0.7;">Status Pembayaran</span>
-            <strong style="color: {{ $invoice->status === \App\Models\PaymentInvoice::STATUS_PAID ? '#059669' : '#dc2626' }};">
-                {{ $invoice->status === \App\Models\PaymentInvoice::STATUS_PAID ? 'Lunas' : 'Belum Lunas' }}
+            <strong style="color: {{ ($iuranDetail['statusLabel'] ?? ($invoice->status === \App\Models\PaymentInvoice::STATUS_PAID ? 'Lunas' : 'Belum Lunas')) === 'Lunas' ? '#059669' : '#dc2626' }};">
+                {{ $iuranDetail['statusLabel'] ?? ($invoice->status === \App\Models\PaymentInvoice::STATUS_PAID ? 'Lunas' : 'Belum Lunas') }}
             </strong>
         </div>
     </div>
@@ -91,6 +91,7 @@
             <p style="margin-top: 0.75rem; opacity: 0.7;">{{ $iuranDetail['componentNote'] }}</p>
             <p style="margin-top: 0.35rem; opacity: 0.7;">{{ $iuranDetail['calculationNote'] }}</p>
 
+            @if (!empty($iuranDetail['components']))
             <table style="width: 100%; min-width: 46rem; margin-top: 1rem; border-collapse: collapse;">
                 <thead>
                     <tr style="border-bottom: 2px solid #d1d5db; text-align: left;">
@@ -106,7 +107,7 @@
                             <td style="padding: 0.65rem;">{{ $component['component'] }}</td>
                             <td style="padding: 0.65rem;">{{ $component['population'] ?? '—' }}</td>
                             <td style="padding: 0.65rem; text-align: right;">{{ $component['rate'] === null ? '—' : 'Rp '.number_format($component['rate'], 0, ',', '.') }}</td>
-                            <td style="padding: 0.65rem; text-align: right;">Rp {{ number_format($component['subtotal'], 0, ',', '.') }}</td>
+                            <td style="padding: 0.65rem; text-align: right;">{{ $component['subtotal'] === null ? '—' : 'Rp '.number_format((float) $component['subtotal'], 0, ',', '.') }}</td>
                         </tr>
                     @endforeach
                     <tr style="border-top: 2px solid #9ca3af; font-weight: 700;">
@@ -117,13 +118,17 @@
                     </tr>
                 </tbody>
             </table>
+            @else
+                <p style="margin-top: 1rem; color: #b42323; font-weight: 600;">{{ $iuranDetail['componentNote'] }}</p>
+            @endif
 
             <div style="display: grid; gap: 0.65rem; margin-top: 1rem;">
                 @foreach ([
-                    'Total Invoice Tersimpan' => 'Rp '.number_format($iuranDetail['totalCalculation'], 0, ',', '.'),
-                    'Nominal Invoice' => 'Rp '.number_format($iuranDetail['invoiceAmount'], 0, ',', '.'),
+                    'Total Komponen Tersedia' => 'Rp '.number_format($iuranDetail['totalCalculation'], 0, ',', '.'),
+                    'Nominal Invoice Resmi' => 'Rp '.number_format($iuranDetail['invoiceAmount'], 0, ',', '.'),
                     'Jumlah Dibayarkan' => 'Rp '.number_format($iuranDetail['paidAmount'], 0, ',', '.'),
                     'Sisa Pembayaran' => 'Rp '.number_format($iuranDetail['remainingAmount'], 0, ',', '.'),
+                    'Status Pembayaran' => $iuranDetail['statusLabel'],
                 ] as $label => $value)
                     <div style="display: flex; justify-content: space-between; gap: 1rem; border-bottom: 1px solid #e5e7eb; padding-bottom: 0.65rem;">
                         <span style="opacity: 0.7;">{{ $label }}</span>

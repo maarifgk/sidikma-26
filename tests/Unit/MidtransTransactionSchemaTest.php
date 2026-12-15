@@ -30,6 +30,7 @@ class MidtransTransactionSchemaTest extends TestCase
             },
         ));
         // Skip executing the CHECK statement; only compile SQL, with no database access.
+        DB::shouldReceive('getConnections')->andReturn([]);
         DB::shouldReceive('getDriverName')->twice()->andReturn('sqlite');
         $migration = require base_path('database/migrations/2026_09_21_030000_create_midtrans_transactions_table.php');
         $migration->up();

@@ -98,6 +98,21 @@ class MidtransCheckoutTest extends TestCase
         $this->assertSame('unpaid', $this->invoice->refresh()->status);
     }
 
+    public function test_payment_page_shows_notification_when_old_snap_status_is_ambiguous(): void
+    {
+        $transaction = $this->transaction();
+        $transaction->update(['snap_token' => 'stale-token']);
+        Http::fake(['api.sandbox.midtrans.com/*' => Http::response(['error_messages' => ['Payment not found']], 404)]);
+
+        Livewire::test(PaymentPage::class)
+            ->call('openPayment', $this->employee->id)
+            ->call('payOnline', $this->invoice->id)
+            ->assertNotified('QRIS Midtrans belum dapat dibuka');
+
+        $this->assertSame('pending', $transaction->refresh()->transaction_status);
+        Http::assertSentCount(1);
+    }
+
     public function test_verified_notification_marks_invoice_paid_once_without_login(): void
     {
         $transaction = $this->transaction();
@@ -586,6 +601,22 @@ class MidtransCheckoutTest extends TestCase
             ->assertHasNoErrors()
             ->assertDispatched('midtrans-checkout', token: 'user-token');
         $this->assertSame('unpaid', $this->invoice->refresh()->status);
+        Http::assertSentCount(1);
+    }
+
+    public function test_app_billing_pay_action_shows_notification_when_old_snap_status_is_ambiguous(): void
+    {
+        $this->actAsBillingUser();
+        $transaction = $this->transaction();
+        $transaction->update(['snap_token' => 'stale-table-token']);
+        Http::fake(['api.sandbox.midtrans.com/*' => Http::response(['error_messages' => ['Payment not found']], 404)]);
+
+        Livewire::test(ListBillings::class)
+            ->assertCanSeeTableRecords([$this->invoice])
+            ->callTableAction('pay', $this->invoice)
+            ->assertNotified('QRIS Midtrans belum dapat dibuka');
+
+        $this->assertSame('pending', $transaction->refresh()->transaction_status);
         Http::assertSentCount(1);
     }
 

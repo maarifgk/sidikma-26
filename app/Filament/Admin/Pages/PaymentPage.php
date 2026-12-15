@@ -11,13 +11,17 @@ use App\Models\PaymentInvoice;
 use App\Models\School;
 use App\Models\User;
 use App\Services\Payments\MidtransPaymentService;
+use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
+use Throwable;
 
 class PaymentPage extends Page
 {
@@ -137,9 +141,28 @@ class PaymentPage extends Page
         $this->validate(['paymentMethod' => ['required', Rule::in(['online'])]]);
         $invoice = $this->unpaidInvoices()->firstWhere('id', $invoiceId);
         abort_unless($invoice instanceof PaymentInvoice, 403);
-        $checkout = $service->checkout($invoice);
-        $this->dispatch('close-modal', id: 'payment-checkout');
-        $this->dispatch('midtrans-checkout', ...$checkout);
+        try {
+            $checkout = $service->checkout($invoice);
+            $this->dispatch('close-modal', id: 'payment-checkout');
+            $this->dispatch('midtrans-checkout', ...$checkout);
+        } catch (ValidationException $exception) {
+            $message = collect($exception->errors())->flatten()->first()
+                ?: 'Status pembayaran belum dapat dipastikan. Silakan coba kembali nanti.';
+            Notification::make()
+                ->title('QRIS Midtrans belum dapat dibuka')
+                ->body((string) $message)
+                ->warning()
+                ->send();
+        } catch (AuthorizationException $exception) {
+            throw $exception;
+        } catch (Throwable $exception) {
+            report($exception);
+            Notification::make()
+                ->title('QRIS Midtrans belum dapat dibuka')
+                ->body('Terjadi kendala saat memeriksa sesi pembayaran. Silakan coba kembali nanti.')
+                ->danger()
+                ->send();
+        }
     }
 
     private function paymentEmployee(): ?Employee

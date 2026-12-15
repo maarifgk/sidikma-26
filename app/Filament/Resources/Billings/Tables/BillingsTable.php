@@ -12,9 +12,12 @@ use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Throwable;
 
 class BillingsTable
 {
@@ -34,8 +37,27 @@ class BillingsTable
             ->requiresConfirmation()
             ->modalSubmitActionLabel('Buka QRIS Midtrans')
             ->action(function (PaymentInvoice $record, $livewire): void {
-                $checkout = app(MidtransPaymentService::class)->checkout($record);
-                $livewire->dispatch('midtrans-checkout', ...$checkout);
+                try {
+                    $checkout = app(MidtransPaymentService::class)->checkout($record);
+                    $livewire->dispatch('midtrans-checkout', ...$checkout);
+                } catch (ValidationException $exception) {
+                    $message = collect($exception->errors())->flatten()->first()
+                        ?: 'Status pembayaran belum dapat dipastikan. Silakan coba kembali nanti.';
+                    Notification::make()
+                        ->title('QRIS Midtrans belum dapat dibuka')
+                        ->body((string) $message)
+                        ->warning()
+                        ->send();
+                } catch (AuthorizationException $exception) {
+                    throw $exception;
+                } catch (Throwable $exception) {
+                    report($exception);
+                    Notification::make()
+                        ->title('QRIS Midtrans belum dapat dibuka')
+                        ->body('Terjadi kendala saat memeriksa sesi pembayaran. Silakan coba kembali nanti.')
+                        ->danger()
+                        ->send();
+                }
             });
     }
 

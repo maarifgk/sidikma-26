@@ -48,4 +48,23 @@ class MidtransGateway
         return Http::withBasicAuth($settings->server_key, '')->acceptJson()->timeout(20)
             ->get($host.'/v2/'.rawurlencode($orderId).'/status')->throw()->json();
     }
+
+    /**
+     * Cancel a Snap session without treating an ambiguous response as proof
+     * that the session is safe to replace.
+     *
+     * @return array{status_code:int, body:array<string, mixed>}
+     */
+    public function cancelSnapSession(string $snapToken): array
+    {
+        $settings = $this->settings();
+        $host = $settings->midtrans_is_production ? 'https://app.midtrans.com' : 'https://app.sandbox.midtrans.com';
+        $response = Http::withBasicAuth($settings->server_key, '')->acceptJson()->timeout(20)
+            ->post($host.'/snap/v1/transactions/'.rawurlencode($snapToken).'/cancel');
+
+        return [
+            'status_code' => $response->status(),
+            'body' => is_array($response->json()) ? $response->json() : [],
+        ];
+    }
 }

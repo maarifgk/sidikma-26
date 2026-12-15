@@ -58,14 +58,19 @@ class MidtransCheckoutTest extends TestCase
 
     public function test_checkout_uses_settings_and_reuses_order_for_legacy_invoice(): void
     {
-        Http::fake(['app.sandbox.midtrans.com/*' => Http::response(['token' => 'test-token'])]);
+        Http::fake([
+            'app.sandbox.midtrans.com/*' => Http::response(['token' => 'test-token']),
+            'api.sandbox.midtrans.com/*' => Http::response(['transaction_status' => 'pending']),
+        ]);
         $first = app(MidtransPaymentService::class)->checkout($this->invoice);
         $second = app(MidtransPaymentService::class)->checkout($this->invoice);
         $this->assertSame($first['token'], $second['token']);
         $this->assertFalse($first['production']);
-        Http::assertSentCount(1);
-        Http::assertSent(fn ($request) => $request['transaction_details']['gross_amount'] === 25000
+        Http::assertSentCount(2);
+        Http::assertSent(fn ($request) => str_starts_with($request->url(), 'https://app.sandbox.midtrans.com/')
+            && $request['transaction_details']['gross_amount'] === 25000
             && $request['enabled_payments'] === ['other_qris']
+            && $request['page_expiry'] === ['duration' => 24, 'unit' => 'hours']
             && $request['item_details'][0]['id'] === 'invoice-'.$this->invoice->id
             && $request['item_details'][0]['name'] === 'Pembayaran SK'
             && $request['item_details'][0]['price'] === 25000
@@ -215,6 +220,223 @@ class MidtransCheckoutTest extends TestCase
             }
         }
         $this->assertSame('unpaid', $this->invoice->refresh()->status);
+    }
+
+    public function test_pending_local_settlement_is_reconciled_without_duplicate_payment(): void
+    {
+        $transaction = $this->transaction();
+        $transaction->update(['snap_token' => 'legacy-token']);
+        Http::fake(['api.sandbox.midtrans.com/*' => Http::response($this->remoteStatus($transaction))]);
+
+        try {
+            app(MidtransPaymentService::class)->checkout($this->invoice);
+            $this->fail('A settled pending transaction must not open another checkout.');
+        } catch (ValidationException $exception) {
+            $this->assertStringContainsString('sudah diterima', $exception->errors()['payment'][0]);
+        }
+
+        $this->assertSame(PaymentInvoice::STATUS_PAID, $this->invoice->refresh()->status);
+        $this->assertSame('paid', $transaction->refresh()->transaction_status);
+        $this->assertDatabaseCount('payment_transactions', 1);
+        Http::assertSentCount(1);
+    }
+
+    public function test_expired_pending_transaction_gets_new_qris_token(): void
+    {
+        $old = $this->transaction();
+        $old->update(['snap_token' => 'expired-token']);
+        Http::fake([
+            'api.sandbox.midtrans.com/*' => Http::response($this->remoteStatus($old, 'expire')),
+            'app.sandbox.midtrans.com/*' => Http::response(['token' => 'fresh-qris-token']),
+        ]);
+
+        $checkout = app(MidtransPaymentService::class)->checkout($this->invoice);
+
+        $this->assertSame('fresh-qris-token', $checkout['token']);
+        $this->assertSame('expired', $old->refresh()->transaction_status);
+        $this->assertDatabaseCount('midtrans_transactions', 2);
+        Http::assertSentCount(2);
+        Http::assertSent(fn ($request) => str_starts_with($request->url(), 'https://app.sandbox.midtrans.com/')
+            && $request['enabled_payments'] === ['other_qris']);
+    }
+
+    public function test_404_with_unexpired_snap_session_does_not_create_replacement(): void
+    {
+        $transaction = $this->transaction();
+        $transaction->update(['snap_token' => 'active-token', 'expiry_time' => now()->addHour()]);
+        Http::fake([
+            'api.sandbox.midtrans.com/*' => Http::response(['error_messages' => ['Payment not found']], 404),
+            'app.sandbox.midtrans.com/*' => Http::response(['token' => 'must-not-be-created']),
+        ]);
+
+        try {
+            app(MidtransPaymentService::class)->checkout($this->invoice);
+            $this->fail('An ambiguous 404 must not create a replacement payment.');
+        } catch (ValidationException $exception) {
+            $this->assertStringContainsString('belum dapat dipastikan', $exception->errors()['payment'][0]);
+        }
+
+        $this->assertSame('pending', $transaction->refresh()->transaction_status);
+        $this->assertDatabaseCount('midtrans_transactions', 1);
+        Http::assertSentCount(1);
+    }
+
+    public function test_404_after_local_snap_page_expiry_still_requires_remote_verification(): void
+    {
+        $old = $this->transaction();
+        $old->update(['snap_token' => 'expired-page-token', 'expiry_time' => now()->subMinute()]);
+        Http::fake([
+            'api.sandbox.midtrans.com/*' => Http::response(['error_messages' => ['Payment not found']], 404),
+            'app.sandbox.midtrans.com/*' => Http::response(['token' => 'must-not-be-created']),
+        ]);
+
+        try {
+            app(MidtransPaymentService::class)->checkout($this->invoice);
+            $this->fail('Local page expiry must not replace a token without remote verification.');
+        } catch (ValidationException $exception) {
+            $this->assertStringContainsString('belum dapat dipastikan', $exception->errors()['payment'][0]);
+        }
+
+        $this->assertSame('pending', $old->refresh()->transaction_status);
+        $this->assertDatabaseCount('midtrans_transactions', 1);
+        Http::assertSentCount(1);
+    }
+
+    public function test_controlled_cancel_rechecks_404_before_marking_session_cancelled(): void
+    {
+        $transaction = $this->transaction();
+        $transaction->update(['snap_token' => 'stale-token']);
+        Http::fake([
+            'api.sandbox.midtrans.com/*' => Http::sequence()
+                ->push(['error_messages' => ['Payment not found']], 404)
+                ->push(['error_messages' => ['Payment not found']], 404),
+            'app.sandbox.midtrans.com/*' => Http::response([
+                'status_code' => '200',
+                'status_message' => 'Success, transaction has been canceled',
+                'canceled_at' => '2026-12-15 10:00:00',
+            ]),
+        ]);
+
+        $result = app(MidtransPaymentService::class)->reconcilePendingSession($transaction->order_id, true);
+
+        $this->assertSame('cancelled_session', $result);
+        $this->assertSame('cancelled', $transaction->refresh()->transaction_status);
+        $this->assertSame('cancel_confirmed', $transaction->raw_status_snapshot['snap_session_reconciliation']['action']);
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/snap/v1/transactions/stale-token/cancel')
+            && $request->hasHeader('Authorization', 'Basic '.base64_encode('SB-Mid-server-test:')));
+        Http::assertSentCount(3);
+    }
+
+    public function test_controlled_cancel_reconciles_settlement_without_replacement(): void
+    {
+        $transaction = $this->transaction();
+        $transaction->update(['snap_token' => 'stale-settled-token']);
+        Http::fake([
+            'api.sandbox.midtrans.com/*' => Http::sequence()
+                ->push(['error_messages' => ['Payment not found']], 404)
+                ->push($this->remoteStatus($transaction)),
+            'app.sandbox.midtrans.com/*' => Http::response([
+                'status_code' => '200',
+                'status_message' => 'Success, transaction has been canceled',
+                'canceled_at' => '2026-12-15 10:00:00',
+            ]),
+        ]);
+
+        $result = app(MidtransPaymentService::class)->reconcilePendingSession($transaction->order_id, true);
+
+        $this->assertSame('reconciled_settlement', $result);
+        $this->assertSame('paid', $transaction->refresh()->transaction_status);
+        $this->assertSame(PaymentInvoice::STATUS_PAID, $this->invoice->refresh()->status);
+        $this->assertDatabaseCount('payment_transactions', 1);
+        Http::assertSentCount(3);
+    }
+
+    public function test_controlled_cancel_in_progress_holds_pending_session(): void
+    {
+        $transaction = $this->transaction();
+        $transaction->update(['snap_token' => 'in-progress-token']);
+        Http::fake([
+            'api.sandbox.midtrans.com/*' => Http::response(['error_messages' => ['Payment not found']], 404),
+            'app.sandbox.midtrans.com/*' => Http::response([
+                'status_code' => '409',
+                'status_message' => 'Transaction is on progress',
+            ], 409),
+        ]);
+
+        $result = app(MidtransPaymentService::class)->reconcilePendingSession($transaction->order_id, true);
+
+        $this->assertSame('cancellation_in_progress', $result);
+        $this->assertSame('pending', $transaction->refresh()->transaction_status);
+        $this->assertDatabaseCount('midtrans_transactions', 1);
+        Http::assertSentCount(2);
+    }
+
+    public function test_controlled_cancel_token_not_found_holds_without_replacement(): void
+    {
+        $transaction = $this->transaction();
+        $transaction->update(['snap_token' => 'missing-token']);
+        Http::fake([
+            'api.sandbox.midtrans.com/*' => Http::response(['error_messages' => ['Payment not found']], 404),
+            'app.sandbox.midtrans.com/*' => Http::response([
+                'status_code' => '404',
+                'status_message' => 'token not found',
+            ], 404),
+        ]);
+
+        $result = app(MidtransPaymentService::class)->reconcilePendingSession($transaction->order_id, true);
+
+        $this->assertSame('token_not_found', $result);
+        $this->assertSame('pending', $transaction->refresh()->transaction_status);
+        $this->assertDatabaseCount('midtrans_transactions', 1);
+        Http::assertSentCount(2);
+    }
+
+    public function test_controlled_cancel_api_failure_holds_without_replacement(): void
+    {
+        $transaction = $this->transaction();
+        $transaction->update(['snap_token' => 'uncertain-token']);
+        Http::fake([
+            'api.sandbox.midtrans.com/*' => Http::response(['error_messages' => ['Payment not found']], 404),
+            'app.sandbox.midtrans.com/*' => Http::response(['status_message' => 'temporary failure'], 503),
+        ]);
+
+        $result = app(MidtransPaymentService::class)->reconcilePendingSession($transaction->order_id, true);
+
+        $this->assertSame('status_unknown', $result);
+        $this->assertSame('pending', $transaction->refresh()->transaction_status);
+        $this->assertDatabaseCount('midtrans_transactions', 1);
+        Http::assertSentCount(2);
+    }
+
+    public function test_remote_pending_reuses_valid_token_without_new_order(): void
+    {
+        $transaction = $this->transaction();
+        $transaction->update(['snap_token' => 'active-qris-token', 'expiry_time' => now()->addHour()]);
+        Http::fake(['api.sandbox.midtrans.com/*' => Http::response(['transaction_status' => 'pending'])]);
+
+        $checkout = app(MidtransPaymentService::class)->checkout($this->invoice);
+
+        $this->assertSame('active-qris-token', $checkout['token']);
+        $this->assertDatabaseCount('midtrans_transactions', 1);
+        Http::assertSentCount(1);
+    }
+
+    public function test_status_api_failure_does_not_replace_existing_token(): void
+    {
+        $transaction = $this->transaction();
+        $transaction->update(['snap_token' => 'unverified-token', 'expiry_time' => now()->addHour()]);
+        Http::fake(['api.sandbox.midtrans.com/*' => Http::failedConnection()]);
+
+        try {
+            app(MidtransPaymentService::class)->checkout($this->invoice);
+            $this->fail('An unavailable status API must not create a replacement payment.');
+        } catch (ValidationException $exception) {
+            $this->assertStringContainsString('tidak dapat diverifikasi', $exception->errors()['payment'][0]);
+        }
+
+        $this->assertSame('pending', $transaction->refresh()->transaction_status);
+        $this->assertDatabaseCount('midtrans_transactions', 1);
+        Http::assertSentCount(1);
     }
 
     public function test_capture_with_fraud_challenge_does_not_mark_invoice_paid(): void

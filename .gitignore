@@ -23,13 +23,26 @@
 /public/storage
 /storage/*.key
 /storage/preview-6b/
+/storage/preview-*/
 /storage/fonts/*.afm.json
 /storage/testing/stage8-*.xml
 /storage/testing/stage8-backups/
 /storage/pail
 /storage/testing/phpunit/test-results
 /vendor
+/tmp/
+/recovery-backups/
+/release/
+/release-candidate/
+/database/*preview*/
+/database/preview*/
+/app/Console/Commands/VerifySidikmaPreview.php
+/database/seeders/PreviewSeeder.php
+/scripts/Start-SidikmaPreview.ps1
 _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# REC-12-IMPLEMENTATION-FIRST / RCA-012-RECOVERY-EFFICIENCY / DEF-REPO-CLEANUP-001
+# Development artifacts, preview tooling, and generated Dompdf font caches stay out of releases.

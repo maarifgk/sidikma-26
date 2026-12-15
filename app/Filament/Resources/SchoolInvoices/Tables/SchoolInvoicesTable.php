@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\SchoolInvoices\Tables;
 
 use App\Filament\Resources\SchoolInvoices\SchoolInvoiceResource;
+use App\Filament\Resources\Billings\Tables\BillingsTable;
 use App\Models\PaymentInvoice;
 use App\Models\PaymentTransaction;
 use Filament\Actions\Action;
@@ -47,6 +48,7 @@ class SchoolInvoicesTable
                     ->sortable(),
             ])
             ->recordActions([
+                BillingsTable::payAction(),
                 ViewAction::make()
                     ->label('Lihat')
                     ->icon('heroicon-o-eye'),

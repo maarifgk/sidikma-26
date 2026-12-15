@@ -2,7 +2,6 @@
 
 namespace App\Filament\Resources\Billings\Tables;
 
-use App\Filament\Resources\Billings\Pages\ListBillings;
 use App\Models\MidtransTransaction;
 use App\Models\PaymentInvoice;
 use App\Models\PaymentTransaction;
@@ -19,6 +18,27 @@ use Filament\Tables\Table;
 
 class BillingsTable
 {
+    public static function payAction(): Action
+    {
+        return Action::make('pay')
+            ->label('Bayar QRIS')
+            ->icon('heroicon-o-credit-card')
+            ->color('primary')
+            ->button()
+            ->visible(fn (PaymentInvoice $record): bool => Filament::getCurrentPanel()?->getId() === 'app'
+                && $record->status === PaymentInvoice::STATUS_UNPAID
+                && (auth()->user()?->can('view', $record) ?? false))
+            ->disabled(fn (PaymentInvoice $record): bool => (float) $record->amount <= 0 || (int) $record->getKey() === 837)
+            ->modalHeading('Bayar Tagihan')
+            ->modalContent(fn (PaymentInvoice $record) => view('filament.app.resources.billings.pay', ['invoice' => $record]))
+            ->requiresConfirmation()
+            ->modalSubmitActionLabel('Buka QRIS Midtrans')
+            ->action(function (PaymentInvoice $record, $livewire): void {
+                $checkout = app(MidtransPaymentService::class)->checkout($record);
+                $livewire->dispatch('midtrans-checkout', ...$checkout);
+            });
+    }
+
     public static function configure(Table $table, bool $withActions = true): Table
     {
         return $table
@@ -56,23 +76,7 @@ class BillingsTable
                     ->sortable(),
             ])
             ->recordActions($withActions ? [
-                Action::make('pay')
-                    ->label('Bayar')
-                    ->icon('heroicon-o-credit-card')
-                    ->color('primary')
-                    ->button()
-                    ->visible(fn (PaymentInvoice $record): bool => Filament::getCurrentPanel()?->getId() === 'app'
-                        && $record->status === PaymentInvoice::STATUS_UNPAID
-                        && (auth()->user()?->can('view', $record) ?? false))
-                    ->disabled(fn (PaymentInvoice $record): bool => (float) $record->amount <= 0 || (int) $record->getKey() === 837)
-                    ->modalHeading('Bayar Tagihan')
-                    ->modalContent(fn (PaymentInvoice $record) => view('filament.app.resources.billings.pay', ['invoice' => $record]))
-                    ->requiresConfirmation()
-                    ->modalSubmitActionLabel('Lanjutkan ke Midtrans')
-                    ->action(function (PaymentInvoice $record, ListBillings $livewire): void {
-                        $checkout = app(MidtransPaymentService::class)->checkout($record);
-                        $livewire->dispatch('midtrans-checkout', ...$checkout);
-                    }),
+                self::payAction(),
                 EditAction::make()
                     ->label('Edit')
                     ->color('success')

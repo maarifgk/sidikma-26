@@ -1,3 +1,4 @@
+[CmdletBinding()]
 param(
     [switch]$ResetPreview
 )
@@ -8,25 +9,53 @@ $previewRoot = Join-Path $projectRoot 'storage\preview-6b'
 $databaseRoot = Join-Path $previewRoot 'database'
 $databasePath = Join-Path $databaseRoot 'sidikma-preview.sqlite'
 $storagePath = Join-Path $previewRoot 'laravel-storage'
+$previewKeyPath = Join-Path $previewRoot '.preview-app-key'
 
 Set-Location $projectRoot
+
+if ($ResetPreview) {
+    throw 'ResetPreview dinonaktifkan untuk mencegah penghapusan database preview. Hapus database preview secara manual hanya setelah pemeriksaan dan persetujuan terpisah.'
+}
+
 New-Item -ItemType Directory -Force -Path $databaseRoot, $storagePath | Out-Null
 New-Item -ItemType Directory -Force -Path `
     (Join-Path $storagePath 'framework\views'), `
     (Join-Path $storagePath 'framework\cache\data'), `
     (Join-Path $storagePath 'framework\sessions'), `
     (Join-Path $storagePath 'logs'), `
+    (Join-Path $storagePath 'fonts'), `
     (Join-Path $storagePath 'app\private'), `
     (Join-Path $storagePath 'app\public') | Out-Null
 
-if ($ResetPreview -and (Test-Path -LiteralPath $databasePath)) {
-    Remove-Item -LiteralPath $databasePath -Force
+if (Test-Path -LiteralPath $previewKeyPath) {
+    $previewKey = (Get-Content -LiteralPath $previewKeyPath -Raw).Trim()
+} else {
+    $previewKey = (& php -r "echo 'base64:' . base64_encode(random_bytes(32));").Trim()
+    if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($previewKey)) {
+        throw 'Startup dibatalkan: APP_KEY preview tidak dapat dibuat.'
+    }
+
+    Set-Content -LiteralPath $previewKeyPath -Value $previewKey -NoNewline -Encoding ascii
+}
+
+if ($previewKey -notmatch '^base64:[A-Za-z0-9+/]+=*$') {
+    throw 'Startup dibatalkan: format APP_KEY preview tidak valid.'
+}
+
+try {
+    $decodedKey = [Convert]::FromBase64String($previewKey.Substring(7))
+} catch {
+    throw 'Startup dibatalkan: APP_KEY preview bukan Base64 yang valid.'
+}
+
+if ($decodedKey.Length -ne 32) {
+    throw "Startup dibatalkan: APP_KEY preview harus 32 byte untuk AES-256-CBC, bukan $($decodedKey.Length) byte."
 }
 
 $env:APP_ENV = 'preview'
 $env:APP_DEBUG = 'true'
 $env:APP_URL = 'http://127.0.0.1:8000'
-$env:APP_KEY = 'base64:U2lkaWttYVByZXZpZXdLZXlGb3JMb2NhbDY=' 
+$env:APP_KEY = $previewKey
 $env:LARAVEL_STORAGE_PATH = $storagePath
 $env:DB_CONNECTION = 'sqlite'
 $env:DB_DATABASE = $databasePath
@@ -42,6 +71,7 @@ $env:SIDIKMA_DB_USERNAME = 'preview-disabled'
 $env:SIDIKMA_DB_PASSWORD = 'preview-disabled'
 $env:SIDIKMA_OLD_DB_CONNECTION = 'sqlite'
 $env:SIDIKMA_OLD_DB_DATABASE = $databasePath
+$env:SIDIKMA_OLD_DB_URL = ''
 $env:SIDIKMA_OLD_DB_USERNAME = 'preview-disabled'
 $env:SIDIKMA_OLD_DB_PASSWORD = 'preview-disabled'
 $env:CACHE_STORE = 'file'
@@ -56,39 +86,44 @@ $env:FILESYSTEM_DISK = 'local'
 $env:MIDTRANS_SERVER_KEY = ''
 $env:MIDTRANS_CLIENT_KEY = ''
 $env:MIDTRANS_IS_PRODUCTION = 'false'
+$env:SIDIKMA_PREVIEW_EXTERNAL_API_DISABLED = 'true'
 $env:SIDIKMA_PREVIEW_DB_PATH = $databasePath
 
 function Invoke-Artisan([string[]]$Arguments) {
-    & php artisan @Arguments --env=preview
+    & php artisan @Arguments --env=preview --no-ansi
     if ($LASTEXITCODE -ne 0) {
         throw "Artisan gagal: php artisan $($Arguments -join ' ')"
     }
 }
 
-# Config cache lama dapat memuat koneksi aktif. Hapus cache konfigurasi sebelum
-# setiap pemeriksaan/migrasi; tidak ada command yang menyentuh database aktif.
+# Hapus config cache lama sebelum validasi efektif. Ini tidak menyentuh database.
 Invoke-Artisan @('config:clear')
+Invoke-Artisan @('route:clear')
+Invoke-Artisan @('view:clear')
+
+& php artisan preview:verify --env=preview --no-ansi
+if ($LASTEXITCODE -ne 0) {
+    throw 'Startup dibatalkan: konfigurasi efektif tidak terisolasi.'
+}
 
 if (-not (Test-Path -LiteralPath $databasePath)) {
     New-Item -ItemType File -Path $databasePath | Out-Null
-    Invoke-Artisan @('migrate', '--database=sqlite', '--force')
-    Invoke-Artisan @('db:seed', '--class=Database\Seeders\PreviewSeeder', '--force')
 }
 
-$status = & php artisan migrate:status --database=sqlite --env=preview 2>&1
-if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $databasePath)) {
-    throw 'Startup dibatalkan: koneksi database preview tidak dapat diverifikasi.'
-}
-$verification = & php -r "`$path = getenv('SIDIKMA_PREVIEW_DB_PATH'); `$pdo = new PDO('sqlite:' . `$path); `$tables = `$pdo->query('select count(*) from sqlite_master where type = char(116)||char(97)||char(98)||char(108)||char(101)')->fetchColumn(); `$schools = `$pdo->query('select count(*) from schools')->fetchColumn(); `$invoices = `$pdo->query('select count(*) from payment_invoices')->fetchColumn(); if ((int) `$schools < 1 || (int) `$invoices < 1) { exit(1); } echo json_encode(['database' => realpath(`$path), 'tables' => (int) `$tables, 'schools' => (int) `$schools, 'invoices' => (int) `$invoices]);"
-if ($LASTEXITCODE -ne 0 -or $verification -notmatch 'invoices') {
+# Migration dan seeder hanya diarahkan ke file SQLite preview yang telah diverifikasi.
+Invoke-Artisan @('migrate', '--database=sqlite', '--force')
+Invoke-Artisan @('db:seed', '--class=Database\Seeders\PreviewSeeder', '--force')
+
+& php artisan preview:verify --fixtures --env=preview --no-ansi
+if ($LASTEXITCODE -ne 0) {
     throw 'Startup dibatalkan: isi database preview tidak dapat diverifikasi.'
 }
 
-Write-Host 'SIDIKMA preview database terverifikasi:' -ForegroundColor Green
-Write-Host $verification
+Write-Host 'SIDIKMA preview 6B terverifikasi: konfigurasi SQLite, fixture, dan storage terisolasi.' -ForegroundColor Green
 Write-Host 'Login admin: http://127.0.0.1:8000/app/login'
 Write-Host 'Daftar tagihan sekolah: http://127.0.0.1:8000/app/school-invoices'
-Write-Host 'Akun: preview.admin@example.test / PreviewAdmin!2026'
+Write-Host 'Detail tagihan: buka tombol Lihat dari daftar tagihan sekolah.'
+Write-Host 'Akun preview: preview.admin@example.test / PreviewAdmin!2026'
 Write-Host 'Payment gateway: local mock; tidak ada transaksi Midtrans nyata.'
 Write-Host 'Server berjalan di http://127.0.0.1:8000 (Ctrl+C untuk berhenti).'
 

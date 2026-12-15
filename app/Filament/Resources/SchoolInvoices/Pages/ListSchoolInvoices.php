@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\SchoolInvoices\Pages;
 
+use App\Filament\Concerns\InteractsWithMidtransCheckout;
 use App\Filament\Pages\ListRecords;
 use App\Filament\Resources\SchoolInvoices\SchoolInvoiceResource;
 use App\Models\Foundation;
@@ -18,6 +19,8 @@ use Illuminate\Database\Eloquent\Builder;
 
 class ListSchoolInvoices extends ListRecords
 {
+    use InteractsWithMidtransCheckout;
+
     protected static string $resource = SchoolInvoiceResource::class;
 
     protected static ?string $title = 'Detail Rincian Tagihan';

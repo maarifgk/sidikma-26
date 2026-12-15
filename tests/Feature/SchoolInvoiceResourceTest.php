@@ -85,7 +85,9 @@ class SchoolInvoiceResourceTest extends TestCase
     {
         Livewire::test(ListSchoolInvoices::class)
             ->assertCanSeeTableRecords([$this->paidInvoice, $this->unpaidInvoice])
-            ->assertCanNotSeeTableRecords([$this->otherInvoice]);
+            ->assertCanNotSeeTableRecords([$this->otherInvoice])
+            ->assertTableActionVisible('pay', $this->unpaidInvoice)
+            ->assertTableActionHidden('pay', $this->paidInvoice);
 
         $this->get(SchoolInvoiceResource::getUrl(panel: 'app', isAbsolute: false))
             ->assertOk()

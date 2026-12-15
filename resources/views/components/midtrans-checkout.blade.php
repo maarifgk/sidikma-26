@@ -8,7 +8,7 @@
             try {
                 const url = data.production ? 'https://app.midtrans.com/snap/snap.js' : 'https://app.sandbox.midtrans.com/snap/snap.js';
                 let script = document.getElementById('sidikma-midtrans-snap');
-                if (script &amp;&amp; (script.src !== url || script.dataset.clientKey !== data.clientKey)) {
+                if (script && (script.src !== url || script.dataset.clientKey !== data.clientKey)) {
                     throw new Error('Konfigurasi Midtrans berubah. Muat ulang halaman.');
                 }
                 if (!window.snap) {

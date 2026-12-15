@@ -80,7 +80,11 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->bind(FoundationSkPdfWriter::class, FoundationSkPdfWriterImplementation::class);
         $this->app->bind(FoundationSkDocumentWriter::class, FoundationSkDocumentWriterImplementation::class);
-        $this->app->bind(PaymentGatewayInterface::class, LocalPaymentGateway::class);
+        // REC-14 / RCA-014 / DEF-PAY-QRIS-001: the local gateway is a test-only
+        // adapter; production checkout resolves MidtransPaymentService directly.
+        if ($this->app->environment(['local', 'testing'])) {
+            $this->app->bind(PaymentGatewayInterface::class, LocalPaymentGateway::class);
+        }
         $this->app->bind(FilamentResetPassword::class, SidikmaResetPassword::class);
     }
 

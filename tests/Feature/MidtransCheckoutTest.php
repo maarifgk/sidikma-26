@@ -65,6 +65,7 @@ class MidtransCheckoutTest extends TestCase
         $this->assertFalse($first['production']);
         Http::assertSentCount(1);
         Http::assertSent(fn ($request) => $request['transaction_details']['gross_amount'] === 25000
+            && $request['enabled_payments'] === ['other_qris']
             && $request['item_details'][0]['id'] === 'invoice-'.$this->invoice->id
             && $request['item_details'][0]['name'] === 'Pembayaran SK'
             && $request['item_details'][0]['price'] === 25000
@@ -85,7 +86,7 @@ class MidtransCheckoutTest extends TestCase
             ->call('openPayment', $this->employee->id)
             ->assertDispatched('open-modal', id: 'payment-checkout')
             ->assertSee('Metode Pembayaran')
-            ->assertSee('Lanjutkan ke Midtrans')
+            ->assertSee('Bayar QRIS Midtrans')
             ->call('payOnline', $this->invoice->id)
             ->assertHasNoErrors()
             ->assertDispatched('midtrans-checkout', token: 'test-token', clientKey: 'SB-Mid-client-test', production: false);
@@ -246,7 +247,7 @@ class MidtransCheckoutTest extends TestCase
         app(MidtransPaymentService::class)->checkout($this->invoice);
     }
 
-    public function test_unpaid_invoice_with_previous_payment_requires_reconciliation(): void
+    public function test_unpaid_invoice_with_previous_payment_uses_remaining_amount(): void
     {
         PaymentTransaction::query()->create([
             'payment_invoice_id' => $this->invoice->id,
@@ -254,13 +255,61 @@ class MidtransCheckoutTest extends TestCase
             'amount' => 10000,
             'status' => 'paid',
         ]);
-        try {
-            app(MidtransPaymentService::class)->checkout($this->invoice);
-            $this->fail('Previously paid amount must be reconciled');
-        } catch (ValidationException) {
-            Http::assertNothingSent();
-            $this->assertDatabaseCount('midtrans_transactions', 0);
-        }
+        Http::fake(['app.sandbox.midtrans.com/*' => Http::response(['token' => 'remaining-token'])]);
+
+        app(MidtransPaymentService::class)->checkout($this->invoice);
+
+        Http::assertSent(fn ($request) => $request['transaction_details']['gross_amount'] === 15000);
+    }
+
+    public function test_checkout_uses_remaining_amount_after_partial_payment(): void
+    {
+        PaymentTransaction::query()->create([
+            'payment_invoice_id' => $this->invoice->id,
+            'legacy_payment_id' => 123,
+            'amount' => 10000,
+            'status' => PaymentTransaction::STATUS_PAID,
+        ]);
+        Http::fake(['app.sandbox.midtrans.com/*' => Http::response(['token' => 'partial-token'])]);
+
+        app(MidtransPaymentService::class)->checkout($this->invoice);
+
+        Http::assertSent(fn ($request) => $request['transaction_details']['gross_amount'] === 15000
+            && $request['item_details'][0]['price'] === 15000
+            && $request['enabled_payments'] === ['other_qris']);
+        $this->assertDatabaseHas('midtrans_transactions', [
+            'payment_invoice_id' => $this->invoice->id,
+            'gross_amount' => 15000,
+            'transaction_status' => 'pending',
+        ]);
+    }
+
+    public function test_qris_settlement_completes_a_partial_invoice(): void
+    {
+        PaymentTransaction::query()->create([
+            'payment_invoice_id' => $this->invoice->id,
+            'legacy_payment_id' => 123,
+            'amount' => 10000,
+            'status' => PaymentTransaction::STATUS_PAID,
+        ]);
+        $transaction = $this->transaction(15000);
+        Http::fake(['api.sandbox.midtrans.com/*' => Http::response($this->remoteStatus($transaction))]);
+
+        $this->postJson(route('payments.midtrans.notification'), $this->notification($transaction))->assertOk();
+
+        $this->assertSame(PaymentInvoice::STATUS_PAID, $this->invoice->refresh()->status);
+        $this->assertSame(25000.0, (float) PaymentTransaction::query()->where('payment_invoice_id', $this->invoice->id)->sum('amount'));
+    }
+
+    public function test_non_qris_settlement_is_rejected(): void
+    {
+        $transaction = $this->transaction();
+        Http::fake(['api.sandbox.midtrans.com/*' => Http::response(array_merge($this->remoteStatus($transaction), ['payment_type' => 'bank_transfer']))]);
+
+        $this->postJson(route('payments.midtrans.notification'), $this->notification($transaction))
+            ->assertUnprocessable();
+
+        $this->assertSame(PaymentInvoice::STATUS_UNPAID, $this->invoice->refresh()->status);
     }
 
     public function test_sandbox_keys_cannot_be_used_in_production_mode(): void
@@ -341,24 +390,26 @@ class MidtransCheckoutTest extends TestCase
         $this->invoice->update(['user_id' => $user->id]);
     }
 
-    private function transaction(): MidtransTransaction
+    private function transaction(float $amount = 25000): MidtransTransaction
     {
         return MidtransTransaction::query()->create([
             'payment_invoice_id' => $this->invoice->id, 'user_id' => $this->invoice->user_id,
             'order_id' => 'SIDIKMA-TEST', 'idempotency_key' => 'SIDIKMA-TEST',
-            'gross_amount' => 25000, 'transaction_status' => 'pending', 'source' => 'midtrans_sandbox',
+            'gross_amount' => $amount, 'transaction_status' => 'pending', 'source' => 'midtrans_sandbox',
         ]);
     }
 
     private function remoteStatus(MidtransTransaction $transaction, string $state = 'settlement'): array
     {
         return ['order_id' => $transaction->order_id, 'transaction_id' => 'TX-TEST', 'transaction_status' => $state,
-            'gross_amount' => '25000.00', 'currency' => 'IDR', 'payment_type' => 'bank_transfer', 'status_code' => '200'];
+            'gross_amount' => number_format((float) $transaction->gross_amount, 2, '.', ''), 'currency' => 'IDR', 'payment_type' => 'qris', 'status_code' => '200'];
     }
 
     private function notification(MidtransTransaction $transaction): array
     {
-        return ['order_id' => $transaction->order_id, 'status_code' => '200', 'gross_amount' => '25000.00',
-            'signature_key' => hash('sha512', $transaction->order_id.'20025000.00SB-Mid-server-test')];
+        $grossAmount = number_format((float) $transaction->gross_amount, 2, '.', '');
+
+        return ['order_id' => $transaction->order_id, 'status_code' => '200', 'gross_amount' => $grossAmount,
+            'signature_key' => hash('sha512', $transaction->order_id.'200'.$grossAmount.'SB-Mid-server-test')];
     }
 }

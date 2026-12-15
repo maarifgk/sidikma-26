@@ -14,17 +14,19 @@ abstract class TestCase extends BaseTestCase
             throw new \RuntimeException('Pengujian dibatalkan: APP_ENV wajib testing.');
         }
 
-        $connection = $app['config']->get('database.default');
-        $connectionConfig = (array) $app['config']->get("database.connections.{$connection}", []);
-        $database = $connectionConfig['database'] ?? null;
+        $connection = (string) $app['config']->get('database.default');
+        $effectiveConnection = $app['db']->connection($connection);
+        $connectionConfig = (array) $effectiveConnection->getConfig();
+        $database = $effectiveConnection->getDatabaseName();
 
         $databaseIsTestingSqlite = $connection === 'sqlite'
             && in_array($database, [':memory:', 'database/testing.sqlite', 'database/testing-step9a.sqlite', 'database/testing-usulan-sk-v9.sqlite', 'database/testing-controlled.sqlite'], true);
 
-        $databaseIsDisposableMysql = $connection === 'mysql'
+        $databaseIsDisposableMysql = $effectiveConnection->getDriverName() === 'mysql'
+            && $connection === 'mysql'
             && $database === 'sidikma_test'
-            && in_array($connectionConfig['host'] ?? null, ['localhost', '127.0.0.1'], true)
-            && ($connectionConfig['unix_socket'] ?? null) === '/run/mysqld/mysqld.sock';
+            && in_array($effectiveConnection->getConfig('host'), ['localhost', '127.0.0.1'], true)
+            && $effectiveConnection->getConfig('unix_socket') === '/run/mysqld/mysqld.sock';
 
         if (! $databaseIsTestingSqlite && ! $databaseIsDisposableMysql) {
             throw new \RuntimeException(
@@ -40,10 +42,11 @@ abstract class TestCase extends BaseTestCase
         // must share the same Connection instance. This avoids missing tables
         // and cross-PDO writer locks. Cross-database behavior is not covered
         // by this single-database fixture.
-        $app['config']->set(
-            'database.connections.sidikma_induk',
-            $connectionConfig,
-        );
+        if ($effectiveConnection->getDriverName() !== 'sqlite' && $effectiveConnection->getDriverName() !== 'mysql') {
+            throw new \RuntimeException('Pengujian dibatalkan: driver database efektif tidak diizinkan.');
+        }
+
+        $app['config']->set('database.connections.sidikma_induk', $connectionConfig);
 
         if ($databaseIsTestingSqlite || $databaseIsDisposableMysql) {
             $default = $app['db']->connection($connection);

@@ -15,14 +15,80 @@ use Tests\TestCase;
 
 class LocalPaymentPersistenceTest extends TestCase
 {
+    private string $originalDefaultConnection = 'sqlite';
+
     protected function setUp(): void
     {
         parent::setUp();
         Log::spy();
+        $this->configureIsolatedPersistenceDatabase();
         Schema::create('users', fn (Blueprint $t) => $t->id());
         Schema::create('payment_invoices', function (Blueprint $t): void { $t->id(); $t->unsignedBigInteger('legacy_invoice_id')->nullable(); $t->unsignedBigInteger('user_id')->nullable(); $t->string('invoice_number'); $t->decimal('amount', 15, 2); $t->string('status'); });
         Schema::create('midtrans_transactions', function (Blueprint $t): void { $t->id(); $t->unsignedBigInteger('payment_invoice_id'); $t->unsignedBigInteger('user_id')->nullable(); $t->string('order_id')->unique(); $t->string('transaction_id')->nullable()->unique(); $t->string('idempotency_key')->unique(); $t->decimal('gross_amount',15,2); $t->string('transaction_status'); $t->string('source'); $t->json('raw_status_snapshot')->nullable(); $t->timestamps(); });
         DB::table('users')->insert(['id'=>1]);
+    }
+
+    protected function tearDown(): void
+    {
+        DB::purge('payment_fixture');
+        config(['database.default' => $this->originalDefaultConnection]);
+        parent::tearDown();
+    }
+
+    private function configureIsolatedPersistenceDatabase(): void
+    {
+        $this->assertSuiteTestingDatabase();
+        $this->originalDefaultConnection = (string) config('database.default');
+        config([
+            'database.default' => 'payment_fixture',
+            'database.connections.payment_fixture' => [
+                'driver' => 'sqlite',
+                'database' => ':memory:',
+                'prefix' => '',
+                'foreign_key_constraints' => false,
+            ],
+        ]);
+        DB::purge('payment_fixture');
+        DB::connection('payment_fixture')->getPdo();
+        $this->assertIsolatedPersistenceDatabase();
+    }
+
+    private function assertIsolatedPersistenceDatabase(): void
+    {
+        if (app()->environment() !== 'testing') {
+            throw new \RuntimeException('Local payment persistence fixture requires APP_ENV=testing.');
+        }
+
+        $connection = (string) config('database.default');
+        $effectiveConnection = DB::connection($connection);
+
+        if ($connection !== 'payment_fixture'
+            || $effectiveConnection->getDriverName() !== 'sqlite'
+            || $effectiveConnection->getDatabaseName() !== ':memory:') {
+            throw new \RuntimeException('Local payment persistence fixture requires an isolated SQLite in-memory connection.');
+        }
+    }
+
+    private function assertSuiteTestingDatabase(): void
+    {
+        if (app()->environment() !== 'testing') {
+            throw new \RuntimeException('Local payment persistence fixture requires APP_ENV=testing.');
+        }
+
+        $connection = (string) config('database.default');
+        $effectiveConnection = DB::connection($connection);
+        $allowedDatabases = [
+            ':memory:',
+            'database/testing.sqlite',
+            'database/testing-step9a.sqlite',
+            'database/testing-usulan-sk-v9.sqlite',
+            'database/testing-controlled.sqlite',
+        ];
+
+        if ($effectiveConnection->getDriverName() !== 'sqlite'
+            || ! in_array($effectiveConnection->getDatabaseName(), $allowedDatabases, true)) {
+            throw new \RuntimeException('Local payment persistence fixture refused: suite database is not an approved isolated SQLite target.');
+        }
     }
 
     public function test_pending_persists_and_duplicate_create_reuses_transaction(): void

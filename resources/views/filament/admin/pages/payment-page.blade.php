@@ -105,7 +105,7 @@
                                 <td class="ui-money">Rp {{ number_format($invoice->amount, 0, ',', '.') }}</td>
                                 <td>
                                     @if ($paymentMethod === 'online')
-                                        <button type="button" class="ui-btn ui-btn-primary" wire:click="payOnline({{ $invoice->getKey() }})" wire:loading.attr="disabled" wire:target="payOnline">Lanjutkan ke Midtrans</button>
+                                        <button type="button" class="ui-btn ui-btn-primary" wire:click="payOnline({{ $invoice->getKey() }})" wire:loading.attr="disabled" wire:target="payOnline">Bayar QRIS Midtrans</button>
                                     @else
                                         @can('update', $invoice)
                                             <a class="ui-btn ui-btn-secondary" href="{{ \App\Filament\Resources\Billings\BillingResource::getUrl('edit', ['record' => $invoice], panel: 'admin') }}">Kelola Tagihan</a>

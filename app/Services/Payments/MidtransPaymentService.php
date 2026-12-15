@@ -29,14 +29,19 @@ class MidtransPaymentService
             if (! preg_match('/^[0-9]+(?:\.00)?$/', (string) $invoice->amount) || (float) $invoice->amount <= 0) {
                 throw ValidationException::withMessages(['payment' => 'Nominal harus positif dalam rupiah bulat.']);
             }
-            if (PaymentTransaction::query()->where('payment_invoice_id', $invoice->getKey())->where('status', PaymentTransaction::STATUS_PAID)->exists()) {
-                throw ValidationException::withMessages(['payment' => 'Tagihan memiliki histori pembayaran sukses. Minta admin merekonsiliasi sisa tagihan sebelum membayar online.']);
+            $paidAmount = (float) PaymentTransaction::query()
+                ->where('payment_invoice_id', $invoice->getKey())
+                ->where('status', PaymentTransaction::STATUS_PAID)
+                ->sum('amount');
+            $remainingAmount = round((float) $invoice->amount - $paidAmount, 2);
+            if ($remainingAmount <= 0) {
+                throw ValidationException::withMessages(['payment' => 'Tagihan ini sudah memiliki pembayaran yang mencukupi. Minta admin memperbarui status invoice.']);
             }
             $existing = MidtransTransaction::query()->where('payment_invoice_id', $invoice->getKey())
                 ->whereIn('source', ['midtrans_sandbox', 'midtrans_production'])
-                ->whereIn('transaction_status', ['pending', 'paid'])->first();
+                ->where('transaction_status', 'pending')->first();
             if ($existing) {
-                if ($existing->source !== $source || $existing->gross_amount !== $invoice->amount) {
+                if ($existing->source !== $source || (float) $existing->gross_amount !== $remainingAmount) {
                     throw ValidationException::withMessages(['payment' => 'Ada transaksi aktif dengan mode atau nominal berbeda. Selesaikan atau batalkan melalui Midtrans terlebih dahulu.']);
                 }
 
@@ -49,7 +54,7 @@ class MidtransPaymentService
                 'user_id' => $invoice->user_id,
                 'order_id' => $orderId,
                 'idempotency_key' => $orderId,
-                'gross_amount' => $invoice->amount,
+                'gross_amount' => number_format($remainingAmount, 2, '.', ''),
                 'transaction_status' => 'pending',
                 'source' => $source,
             ]);
@@ -66,8 +71,8 @@ class MidtransPaymentService
                         'name' => Str::limit($invoice->description ?: 'Tagihan '.$invoice->invoice_number, 50, ''),
                     ]],
                     'customer_details' => $this->customerDetails($invoice),
-                    'enabled_payments' => ['qris'],
-                    'credit_card' => ['secure' => true],
+                    // Midtrans Snap names the generic QRIS channel other_qris.
+                    'enabled_payments' => ['other_qris'],
                 ]);
                 if (empty($response['token']) || ! is_string($response['token'])) {
                     throw new \RuntimeException('Missing Snap token');
@@ -138,15 +143,31 @@ class MidtransPaymentService
             'refund', 'partial_refund' => 'refunded',
             default => throw ValidationException::withMessages(['payment' => 'Status Midtrans belum didukung.']),
         };
+        $paymentType = strtolower((string) ($status['payment_type'] ?? ''));
+        if ($paymentType !== '' && $paymentType !== 'qris') {
+            abort(422, 'Jenis pembayaran Midtrans tidak cocok.');
+        }
+        if ($state === 'paid' && $paymentType !== 'qris') {
+            abort(422, 'Pembayaran yang terverifikasi harus berasal dari QRIS.');
+        }
 
         return DB::transaction(function () use ($orderId, $source, $status, $state): MidtransTransaction {
-            $reference = MidtransTransaction::query()->where('order_id', $orderId)->firstOrFail();
+            $reference = MidtransTransaction::query()->where('order_id', $orderId)->where('source', $source)->firstOrFail();
             $invoice = PaymentInvoice::query()->lockForUpdate()->findOrFail($reference->payment_invoice_id);
             $transaction = MidtransTransaction::query()->where('order_id', $orderId)->where('source', $source)->lockForUpdate()->firstOrFail();
             $amount = (string) ($status['gross_amount'] ?? '');
+            $previouslyPaid = (float) PaymentTransaction::query()
+                ->where('payment_invoice_id', $invoice->getKey())
+                ->where('status', PaymentTransaction::STATUS_PAID)
+                ->where(function ($query) use ($transaction): void {
+                    $query->whereNull('midtrans_transaction_id')
+                        ->orWhere('midtrans_transaction_id', '!=', $transaction->getKey());
+                })
+                ->sum('amount');
+            $expectedAmount = max(0.0, round((float) $invoice->amount - $previouslyPaid, 2));
             if (! preg_match('/^[0-9]+(?:\.[0-9]{1,2})?$/', $amount)
                 || number_format((float) $amount, 2, '.', '') !== $transaction->gross_amount
-                || $invoice->amount !== $transaction->gross_amount) {
+                || number_format((float) $transaction->gross_amount, 2, '.', '') !== number_format($expectedAmount, 2, '.', '')) {
                 abort(422, 'Nominal transaksi tidak cocok.');
             }
             if (in_array($transaction->transaction_status, ['paid', 'refunded'], true) && $state !== 'refunded') {
@@ -166,7 +187,6 @@ class MidtransPaymentService
                 ])),
             ]);
             if ($state === 'paid') {
-                $invoice->update(['status' => PaymentInvoice::STATUS_PAID, 'paid_at' => $transaction->settlement_time, 'payment_method' => 'online_gateway']);
                 PaymentTransaction::query()->updateOrCreate(['midtrans_transaction_id' => $transaction->getKey()], [
                     'payment_invoice_id' => $invoice->getKey(),
                     'user_id' => $invoice->user_id,
@@ -176,6 +196,16 @@ class MidtransPaymentService
                     'payment_method' => 'online_gateway',
                     'status' => PaymentTransaction::STATUS_PAID,
                     'transacted_at' => $transaction->settlement_time,
+                ]);
+                $paidAmount = (float) PaymentTransaction::query()
+                    ->where('payment_invoice_id', $invoice->getKey())
+                    ->where('status', PaymentTransaction::STATUS_PAID)
+                    ->sum('amount');
+                $isFullyPaid = $paidAmount + 0.005 >= (float) $invoice->amount;
+                $invoice->update([
+                    'status' => $isFullyPaid ? PaymentInvoice::STATUS_PAID : PaymentInvoice::STATUS_UNPAID,
+                    'paid_at' => $isFullyPaid ? $transaction->settlement_time : null,
+                    'payment_method' => 'online_gateway',
                 ]);
             }
 

@@ -23,7 +23,7 @@ class RolePermissionTest extends TestCase
     public function test_role_permission_seeder_creates_the_initial_access_structure(): void
     {
         $this->assertSame(4, Role::query()->count());
-        $this->assertSame(59, Permission::query()->count());
+        $this->assertSame(61, Permission::query()->count());
 
         $adminInduk = Role::findByName('admin-induk', 'web');
         $adminSekolahMadrasah = Role::findByName('admin-sekolah-madrasah', 'web');
@@ -32,7 +32,7 @@ class RolePermissionTest extends TestCase
 
         $this->assertCount(0, $pengurus->permissions);
 
-        $this->assertCount(59, $adminInduk->permissions);
+        $this->assertCount(61, $adminInduk->permissions);
         $this->assertEqualsCanonicalizing(
             [
                 'foundation.view',
@@ -51,6 +51,10 @@ class RolePermissionTest extends TestCase
                 'attendance.manage',
                 'attendance.leave.review',
                 'attendance.settings',
+                'sk-yayasan.view',
+                'sk-yayasan.manage',
+                'attendance.mark',
+                'attendance.leave.request',
                 'decree-submission.view',
                 'decree-submission.create',
                 'decree-correction.view',
@@ -72,7 +76,7 @@ class RolePermissionTest extends TestCase
         $user->assignRole('admin-induk');
 
         $this->assertTrue($user->hasRole('admin-induk'));
-        $this->assertCount(59, $user->getAllPermissions());
+        $this->assertCount(61, $user->getAllPermissions());
         $this->assertTrue($user->hasPermissionTo('foundation.view'));
         $this->assertTrue($user->hasPermissionTo('employee.delete'));
         $this->assertTrue($user->hasPermissionTo('position.delete'));

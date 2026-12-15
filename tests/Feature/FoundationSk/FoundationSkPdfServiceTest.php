@@ -47,7 +47,7 @@ class FoundationSkPdfServiceTest extends TestCase
     {
         foreach ([['A4', 'portrait'], ['F4', 'landscape'], ['Legal', 'portrait']] as [$size, $orientation]) {
             $html = app(FoundationSkPdfService::class)->renderHtml($this->template(['paper_size' => $size, 'orientation' => $orientation]));
-            $this->assertStringContainsString("@page{size:{$size} {$orientation}}", $html);
+            $this->assertStringContainsString("@page{size:" . strtoupper($size) . " {$orientation};", $html);
         }
     }
 

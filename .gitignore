@@ -22,7 +22,10 @@
 /public/hot
 /public/storage
 /storage/*.key
+/storage/preview-6b/
 /storage/fonts/*.afm.json
+/storage/testing/stage8-*.xml
+/storage/testing/stage8-backups/
 /storage/pail
 /storage/testing/phpunit/test-results
 /vendor

@@ -115,7 +115,11 @@ return [
         ],
 
         'mysql_sidikma' => [
-            'driver' => 'mysql',
+            // REC-13 / RCA-013 / DEF-CONFIG-PREVIEW-001: preview may override
+            // this legacy connection, while non-preview environments stay MySQL.
+            'driver' => env('APP_ENV') === 'preview'
+                ? env('SIDIKMA_OLD_DB_CONNECTION', 'mysql')
+                : 'mysql',
             'url' => null,
             'host' => env('SIDIKMA_OLD_DB_HOST', env('DB_HOST', '127.0.0.1')),
             'port' => env('SIDIKMA_OLD_DB_PORT', env('DB_PORT', '3306')),

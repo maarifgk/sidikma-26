@@ -312,6 +312,29 @@ class MidtransCheckoutTest extends TestCase
         $this->assertSame(PaymentInvoice::STATUS_UNPAID, $this->invoice->refresh()->status);
     }
 
+    public function test_other_qris_acquirer_settlement_is_accepted(): void
+    {
+        $transaction = $this->transaction();
+        Http::fake(['api.sandbox.midtrans.com/*' => Http::response(array_merge($this->remoteStatus($transaction), ['payment_type' => 'gopay']))]);
+
+        $this->postJson(route('payments.midtrans.notification'), $this->notification($transaction))
+            ->assertOk();
+
+        $this->assertSame(PaymentInvoice::STATUS_PAID, $this->invoice->refresh()->status);
+        $this->assertSame('gopay', $transaction->refresh()->payment_type);
+    }
+
+    public function test_other_qris_snap_alias_is_not_accepted_as_webhook_payment_type(): void
+    {
+        $transaction = $this->transaction();
+        Http::fake(['api.sandbox.midtrans.com/*' => Http::response(array_merge($this->remoteStatus($transaction), ['payment_type' => 'other_qris']))]);
+
+        $this->postJson(route('payments.midtrans.notification'), $this->notification($transaction))
+            ->assertStatus(422);
+
+        $this->assertSame(PaymentInvoice::STATUS_UNPAID, $this->invoice->refresh()->status);
+    }
+
     public function test_sandbox_keys_cannot_be_used_in_production_mode(): void
     {
         ApplicationSetting::current()->update(['midtrans_is_production' => true]);

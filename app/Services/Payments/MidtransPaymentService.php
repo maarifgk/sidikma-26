@@ -144,10 +144,14 @@ class MidtransPaymentService
             default => throw ValidationException::withMessages(['payment' => 'Status Midtrans belum didukung.']),
         };
         $paymentType = strtolower((string) ($status['payment_type'] ?? ''));
-        if ($paymentType !== '' && $paymentType !== 'qris') {
+        // REC-12 / RCA-012 / DEF-PAYMENT-QRIS-ACQUIRER-001:
+        // `other_qris` is a Snap enabled_payments value. Midtrans reports
+        // the actual QRIS acquirer in notifications as qris, gopay, or shopeepay.
+        $qrisWebhookPaymentTypes = ['qris', 'gopay', 'shopeepay'];
+        if ($paymentType !== '' && ! in_array($paymentType, $qrisWebhookPaymentTypes, true)) {
             abort(422, 'Jenis pembayaran Midtrans tidak cocok.');
         }
-        if ($state === 'paid' && $paymentType !== 'qris') {
+        if ($state === 'paid' && ! in_array($paymentType, $qrisWebhookPaymentTypes, true)) {
             abort(422, 'Pembayaran yang terverifikasi harus berasal dari QRIS.');
         }
 

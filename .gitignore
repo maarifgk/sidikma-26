@@ -27,6 +27,8 @@
 /storage/fonts/*.afm.json
 /storage/testing/stage8-*.xml
 /storage/testing/stage8-backups/
+/storage/testing/employee-ui.sqlite
+/storage/testing/visual-ui.sqlite
 /storage/pail
 /storage/testing/phpunit/test-results
 /vendor
@@ -46,3 +48,4 @@ Thumbs.db
 
 # REC-12-IMPLEMENTATION-FIRST / RCA-012-RECOVERY-EFFICIENCY / DEF-REPO-CLEANUP-001
 # Development artifacts, preview tooling, and generated Dompdf font caches stay out of releases.
+/.env.testing

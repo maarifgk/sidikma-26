@@ -17,15 +17,22 @@ class PaymentInvoiceProofController extends Controller
 
         abort_unless($user instanceof User && $user->hasRole(User::ROLE_ADMIN_SEKOLAH_MADRASAH), 403);
         Gate::authorize('view', $invoice);
-        abort_unless($invoice->status === PaymentInvoice::STATUS_PAID, 404);
+        abort_unless(in_array($invoice->status, [
+            PaymentInvoice::STATUS_PAID,
+            PaymentInvoice::STATUS_UNPAID,
+        ], true), 404);
 
         $invoice->load(['school', 'transactions']);
-        $transaction = $invoice->transactions
-            ->where('status', PaymentTransaction::STATUS_PAID)
-            ->sortByDesc(fn (PaymentTransaction $item): int => $item->transacted_at?->getTimestamp() ?? $item->getKey())
-            ->first();
+        $transaction = $invoice->status === PaymentInvoice::STATUS_PAID
+            ? $invoice->transactions
+                ->where('status', PaymentTransaction::STATUS_PAID)
+                ->sortByDesc(fn (PaymentTransaction $item): int => $item->transacted_at?->getTimestamp() ?? $item->getKey())
+                ->first()
+            : null;
 
-        abort_unless($invoice->paid_at !== null || $transaction !== null, 404);
+        if ($invoice->status === PaymentInvoice::STATUS_PAID) {
+            abort_unless($invoice->paid_at !== null || $transaction !== null, 404);
+        }
 
         $logoPath = public_path('images/sidikma-header-logo.png');
         $logoData = is_file($logoPath)

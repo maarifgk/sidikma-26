@@ -128,7 +128,11 @@ class ListSchoolInvoices extends ListRecords
                 'remainingAmount' => $isPaid ? 0.0 : $amount,
                 'status' => $invoice->status,
                 'viewUrl' => SchoolInvoiceResource::getUrl('view', ['record' => $invoice], panel: 'app', isAbsolute: false),
-                'proofUrl' => $isPaid && ($invoice->paid_at !== null || $invoice->transactions()->where('status', PaymentTransaction::STATUS_PAID)->exists()) ? route('school-invoices.proof', $invoice) : null,
+                'proofUrl' => $invoice->status === PaymentInvoice::STATUS_UNPAID
+                    ? route('school-invoices.proof', $invoice)
+                    : ($isPaid && ($invoice->paid_at !== null || $invoice->transactions()->where('status', PaymentTransaction::STATUS_PAID)->exists())
+                        ? route('school-invoices.proof', $invoice)
+                        : null),
             ];
             $periods[$academicYear]['invoices'][] = $semester['invoices'][array_key_last($semester['invoices'])];
             $semester['totalAmount'] += $amount;

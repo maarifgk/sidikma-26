@@ -195,7 +195,7 @@ class SchoolInvoiceResourceTest extends TestCase
             ->assertDontSee('INV-OTHER-SCHOOL');
     }
 
-    public function test_paid_invoice_shows_receipt_download_but_unpaid_invoice_does_not(): void
+    public function test_paid_and_unpaid_invoice_show_receipt_download_when_allowed(): void
     {
         PaymentTransaction::query()->create([
             'payment_invoice_id' => $this->paidInvoice->getKey(),
@@ -216,10 +216,11 @@ class SchoolInvoiceResourceTest extends TestCase
 
         $this->get(SchoolInvoiceResource::getUrl('view', ['record' => $this->unpaidInvoice], panel: 'app', isAbsolute: false))
             ->assertOk()
-            ->assertDontSee('Download Bukti Pembayaran');
+            ->assertSee('Download Bukti Pembayaran')
+            ->assertSee(route('school-invoices.proof', $this->unpaidInvoice));
     }
 
-    public function test_paid_invoice_proof_pdf_is_available_only_for_valid_scoped_invoice(): void
+    public function test_paid_and_unpaid_invoice_proof_pdf_is_available_only_for_valid_scoped_invoice(): void
     {
         $response = $this->get(route('school-invoices.proof', $this->paidInvoice));
 
@@ -227,8 +228,11 @@ class SchoolInvoiceResourceTest extends TestCase
             ->assertHeader('Content-Type', 'application/pdf');
         $this->assertStringStartsWith('%PDF-', $response->getContent());
 
-        $this->get(route('school-invoices.proof', $this->unpaidInvoice))
-            ->assertNotFound();
+        $unpaidResponse = $this->get(route('school-invoices.proof', $this->unpaidInvoice));
+        $unpaidResponse->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF-', $unpaidResponse->getContent());
+
         $this->get(route('school-invoices.proof', $this->otherInvoice))
             ->assertForbidden();
     }

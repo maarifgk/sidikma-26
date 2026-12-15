@@ -58,9 +58,8 @@ class SchoolInvoicesTable
                     ->color('success')
                     ->url(fn (PaymentInvoice $record): string => route('school-invoices.proof', $record))
                     ->openUrlInNewTab()
-                    ->visible(fn (PaymentInvoice $record): bool => $record->status === PaymentInvoice::STATUS_UNPAID
-                        || ($record->status === PaymentInvoice::STATUS_PAID
-                            && ($record->paid_at !== null || $record->transactions()->where('status', PaymentTransaction::STATUS_PAID)->exists()))),
+                    ->visible(fn (PaymentInvoice $record): bool => $record->transactions()->where('status', PaymentTransaction::STATUS_PAID)->exists()
+                        && ($record->status !== PaymentInvoice::STATUS_PAID || $record->paid_at !== null)),
             ])
             ->recordActionsColumnLabel('Aksi')
             ->defaultSort('created_at', 'desc')

@@ -218,25 +218,71 @@ class SchoolInvoiceResourceTest extends TestCase
 
         $this->get(SchoolInvoiceResource::getUrl('view', ['record' => $this->unpaidInvoice], panel: 'app', isAbsolute: false))
             ->assertOk()
-            ->assertSee('Download Bukti Pembayaran')
-            ->assertSee(route('school-invoices.proof', $this->unpaidInvoice));
+            ->assertDontSee('Download Bukti Pembayaran');
     }
 
     public function test_paid_and_unpaid_invoice_proof_pdf_is_available_only_for_valid_scoped_invoice(): void
     {
+        PaymentTransaction::query()->create([
+            'payment_invoice_id' => $this->paidInvoice->getKey(),
+            'user_id' => $this->schoolAdmin->getKey(),
+            'school_id' => $this->school->getKey(),
+            'legacy_payment_id' => 'legacy-paid-proof-1',
+            'amount' => $this->paidInvoice->amount,
+            'payment_method' => PaymentInvoice::METHOD_QRIS,
+            'status' => PaymentTransaction::STATUS_PAID,
+            'transacted_at' => '2026-08-10 08:00:00',
+        ]);
+
         $response = $this->get(route('school-invoices.proof', $this->paidInvoice));
 
         $response->assertOk()
             ->assertHeader('Content-Type', 'application/pdf');
         $this->assertStringStartsWith('%PDF-', $response->getContent());
 
-        $unpaidResponse = $this->get(route('school-invoices.proof', $this->unpaidInvoice));
-        $unpaidResponse->assertOk()
-            ->assertHeader('Content-Type', 'application/pdf');
-        $this->assertStringStartsWith('%PDF-', $unpaidResponse->getContent());
+        $this->get(route('school-invoices.proof', $this->unpaidInvoice))
+            ->assertNotFound();
 
         $this->get(route('school-invoices.proof', $this->otherInvoice))
             ->assertForbidden();
+    }
+
+    public function test_partial_invoice_proof_renders_paid_transaction_amount_and_status(): void
+    {
+        PaymentTransaction::query()->create([
+            'payment_invoice_id' => $this->unpaidInvoice->getKey(),
+            'user_id' => $this->schoolAdmin->getKey(),
+            'school_id' => $this->school->getKey(),
+            'legacy_payment_id' => 'legacy-partial-proof-1',
+            'amount' => 100000,
+            'payment_method' => PaymentInvoice::METHOD_QRIS,
+            'status' => PaymentTransaction::STATUS_PAID,
+            'transacted_at' => '2026-08-10 08:00:00',
+        ]);
+
+        $response = $this->get(route('school-invoices.proof', $this->unpaidInvoice));
+        $response->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF-', $response->getContent());
+    }
+
+    public function test_paid_invoice_proof_accepts_multiple_paid_transactions(): void
+    {
+        foreach ([100000, 50000] as $index => $amount) {
+            PaymentTransaction::query()->create([
+                'payment_invoice_id' => $this->paidInvoice->getKey(),
+                'user_id' => $this->schoolAdmin->getKey(),
+                'school_id' => $this->school->getKey(),
+                'legacy_payment_id' => 'legacy-multi-proof-'.$index,
+                'amount' => $amount,
+                'payment_method' => PaymentInvoice::METHOD_QRIS,
+                'status' => PaymentTransaction::STATUS_PAID,
+                'transacted_at' => '2026-08-10 08:0'.$index.':00',
+            ]);
+        }
+
+        $response = $this->get(route('school-invoices.proof', $this->paidInvoice));
+        $response->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF-', $response->getContent());
     }
 
     public function test_iuran_detail_maps_current_fee_guidance_to_school_institutional_data_without_changing_invoice(): void

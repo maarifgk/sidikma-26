@@ -69,12 +69,11 @@ class ViewSchoolInvoice extends ViewRecord
 
     private function paymentProofUrl(PaymentInvoice $invoice): ?string
     {
-        if ($invoice->status === PaymentInvoice::STATUS_UNPAID) {
-            return route('school-invoices.proof', $invoice);
+        if (! $invoice->transactions()->where('status', PaymentTransaction::STATUS_PAID)->exists()) {
+            return null;
         }
 
-        if ($invoice->status !== PaymentInvoice::STATUS_PAID
-            || ($invoice->paid_at === null && ! $invoice->transactions()->where('status', PaymentTransaction::STATUS_PAID)->exists())) {
+        if ($invoice->status === PaymentInvoice::STATUS_PAID && $invoice->paid_at === null) {
             return null;
         }
 

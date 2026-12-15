@@ -23,15 +23,19 @@ class PaymentInvoiceProofController extends Controller
         ], true), 404);
 
         $invoice->load(['school', 'transactions']);
-        $transaction = $invoice->status === PaymentInvoice::STATUS_PAID
-            ? $invoice->transactions
-                ->where('status', PaymentTransaction::STATUS_PAID)
-                ->sortByDesc(fn (PaymentTransaction $item): int => $item->transacted_at?->getTimestamp() ?? $item->getKey())
-                ->first()
-            : null;
+        // REC-12 / RCA-012 / DEF-PAYMENT-RECEIPT-002:
+        // A receipt is valid only when at least one paid transaction exists.
+        $paidTransactions = $invoice->transactions
+            ->where('status', PaymentTransaction::STATUS_PAID)
+            ->sortByDesc(fn (PaymentTransaction $item): int => $item->transacted_at?->getTimestamp() ?? $item->getKey())
+            ->values();
+        abort_unless($paidTransactions->isNotEmpty(), 404);
+        $transaction = $paidTransactions->first();
+        $paidAmount = (float) $paidTransactions->sum(fn (PaymentTransaction $item): float => (float) $item->amount);
+        $remainingAmount = max(0.0, (float) $invoice->amount - $paidAmount);
 
         if ($invoice->status === PaymentInvoice::STATUS_PAID) {
-            abort_unless($invoice->paid_at !== null || $transaction !== null, 404);
+            abort_unless($invoice->paid_at !== null, 404);
         }
 
         $logoPath = public_path('images/sidikma-header-logo.png');
@@ -45,6 +49,8 @@ class PaymentInvoiceProofController extends Controller
         $pdf = Pdf::loadView('payments.invoice-proof', [
             'invoice' => $invoice,
             'transaction' => $transaction,
+            'paidAmount' => $paidAmount,
+            'remainingAmount' => $remainingAmount,
             'logoData' => $logoData,
             'reference' => $reference,
         ])->setPaper('a5', 'landscape');

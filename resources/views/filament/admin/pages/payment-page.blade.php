@@ -84,13 +84,13 @@
                 <label class="ui-field">
                     <span class="ui-label">Metode Pembayaran</span>
                     <select wire:model.live="paymentMethod" class="ui-select">
-                        <option value="online">QRIS Midtrans</option>
+                        <option value="online">Midtrans — metode pembayaran yang tersedia</option>
                     </select>
                 </label>
                 @error('payment') <p class="ui-error" role="alert">{{ $message }}</p> @enderror
                 @error('paymentMethod') <p class="ui-error" role="alert">{{ $message }}</p> @enderror
                 @if ($paymentMethod === 'online')
-                    <p>Pembayaran hanya diproses melalui QRIS Midtrans.</p>
+                    <p>Pilihan metode pembayaran akan ditampilkan oleh Midtrans setelah Anda melanjutkan.</p>
                 @endif
             </div>
             <div class="ui-table-wrap">
@@ -105,7 +105,7 @@
                                 <td class="ui-money">Rp {{ number_format($invoice->amount, 0, ',', '.') }}</td>
                                 <td>
                                     @if ($paymentMethod === 'online')
-                                        <button type="button" class="ui-btn ui-btn-primary" wire:click="payOnline({{ $invoice->getKey() }})" wire:loading.attr="disabled" wire:target="payOnline">Bayar QRIS Midtrans</button>
+                                        <button type="button" class="ui-btn ui-btn-primary" wire:click="payOnline({{ $invoice->getKey() }})" wire:loading.attr="disabled" wire:target="payOnline">Bayar melalui Midtrans</button>
                                     @else
                                         @can('update', $invoice)
                                             <a class="ui-btn ui-btn-secondary" href="{{ \App\Filament\Resources\Billings\BillingResource::getUrl('edit', ['record' => $invoice], panel: 'admin') }}">Kelola Tagihan</a>

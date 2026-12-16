@@ -140,8 +140,6 @@ class MidtransPaymentService
                     'name' => Str::limit($invoice->description ?: 'Tagihan '.$invoice->invoice_number, 50, ''),
                 ]],
                 'customer_details' => $this->customerDetails($invoice),
-                // Midtrans Snap names the generic QRIS channel other_qris.
-                'enabled_payments' => ['other_qris'],
                 // Keep the page lifetime explicit so a later 404 can be
                 // distinguished from an unexpired Snap session.
                 'page_expiry' => ['duration' => self::SNAP_PAGE_EXPIRY_HOURS, 'unit' => 'hours'],
@@ -336,18 +334,6 @@ class MidtransPaymentService
             'refund', 'partial_refund' => 'refunded',
             default => throw ValidationException::withMessages(['payment' => 'Status Midtrans belum didukung.']),
         };
-        $paymentType = strtolower((string) ($status['payment_type'] ?? ''));
-        // REC-12 / RCA-012 / DEF-PAYMENT-QRIS-ACQUIRER-001:
-        // `other_qris` is a Snap enabled_payments value. Midtrans reports
-        // the actual QRIS acquirer in notifications as qris, gopay, or shopeepay.
-        $qrisWebhookPaymentTypes = ['qris', 'gopay', 'shopeepay'];
-        if ($paymentType !== '' && ! in_array($paymentType, $qrisWebhookPaymentTypes, true)) {
-            abort(422, 'Jenis pembayaran Midtrans tidak cocok.');
-        }
-        if ($state === 'paid' && ! in_array($paymentType, $qrisWebhookPaymentTypes, true)) {
-            abort(422, 'Pembayaran yang terverifikasi harus berasal dari QRIS.');
-        }
-
         $reference = MidtransTransaction::query()->where('order_id', $orderId)->where('source', $source)->firstOrFail();
         $invoice = PaymentInvoice::query()->lockForUpdate()->findOrFail($reference->payment_invoice_id);
         $transaction = MidtransTransaction::query()->where('order_id', $orderId)->where('source', $source)->lockForUpdate()->firstOrFail();

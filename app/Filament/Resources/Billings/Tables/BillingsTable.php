@@ -24,7 +24,7 @@ class BillingsTable
     public static function payAction(): Action
     {
         return Action::make('pay')
-            ->label('Bayar QRIS')
+            ->label('Bayar melalui Midtrans')
             ->icon('heroicon-o-credit-card')
             ->color('primary')
             ->button()
@@ -35,7 +35,7 @@ class BillingsTable
             ->modalHeading('Bayar Tagihan')
             ->modalContent(fn (PaymentInvoice $record) => view('filament.app.resources.billings.pay', ['invoice' => $record]))
             ->requiresConfirmation()
-            ->modalSubmitActionLabel('Buka QRIS Midtrans')
+            ->modalSubmitActionLabel('Buka Midtrans')
             ->action(function (PaymentInvoice $record, $livewire): void {
                 try {
                     $checkout = app(MidtransPaymentService::class)->checkout($record);
@@ -44,7 +44,7 @@ class BillingsTable
                     $message = collect($exception->errors())->flatten()->first()
                         ?: 'Status pembayaran belum dapat dipastikan. Silakan coba kembali nanti.';
                     Notification::make()
-                        ->title('QRIS Midtrans belum dapat dibuka')
+                        ->title('Pembayaran Midtrans belum dapat dibuka')
                         ->body((string) $message)
                         ->warning()
                         ->send();
@@ -53,7 +53,7 @@ class BillingsTable
                 } catch (Throwable $exception) {
                     report($exception);
                     Notification::make()
-                        ->title('QRIS Midtrans belum dapat dibuka')
+                        ->title('Pembayaran Midtrans belum dapat dibuka')
                         ->body('Terjadi kendala saat memeriksa sesi pembayaran. Silakan coba kembali nanti.')
                         ->danger()
                         ->send();

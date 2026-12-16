@@ -149,7 +149,7 @@ class PaymentPage extends Page
             $message = collect($exception->errors())->flatten()->first()
                 ?: 'Status pembayaran belum dapat dipastikan. Silakan coba kembali nanti.';
             Notification::make()
-                ->title('QRIS Midtrans belum dapat dibuka')
+                ->title('Pembayaran Midtrans belum dapat dibuka')
                 ->body((string) $message)
                 ->warning()
                 ->send();
@@ -158,7 +158,7 @@ class PaymentPage extends Page
         } catch (Throwable $exception) {
             report($exception);
             Notification::make()
-                ->title('QRIS Midtrans belum dapat dibuka')
+                ->title('Pembayaran Midtrans belum dapat dibuka')
                 ->body('Terjadi kendala saat memeriksa sesi pembayaran. Silakan coba kembali nanti.')
                 ->danger()
                 ->send();

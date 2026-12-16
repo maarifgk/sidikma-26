@@ -69,7 +69,7 @@ class MidtransCheckoutTest extends TestCase
         Http::assertSentCount(2);
         Http::assertSent(fn ($request) => str_starts_with($request->url(), 'https://app.sandbox.midtrans.com/')
             && $request['transaction_details']['gross_amount'] === 25000
-            && $request['enabled_payments'] === ['other_qris']
+            && ! isset($request['enabled_payments'])
             && $request['page_expiry'] === ['duration' => 24, 'unit' => 'hours']
             && $request['item_details'][0]['id'] === 'invoice-'.$this->invoice->id
             && $request['item_details'][0]['name'] === 'Pembayaran SK'
@@ -91,7 +91,7 @@ class MidtransCheckoutTest extends TestCase
             ->call('openPayment', $this->employee->id)
             ->assertDispatched('open-modal', id: 'payment-checkout')
             ->assertSee('Metode Pembayaran')
-            ->assertSee('Bayar QRIS Midtrans')
+            ->assertSee('Bayar melalui Midtrans')
             ->call('payOnline', $this->invoice->id)
             ->assertHasNoErrors()
             ->assertDispatched('midtrans-checkout', token: 'test-token', clientKey: 'SB-Mid-client-test', production: false);
@@ -107,7 +107,7 @@ class MidtransCheckoutTest extends TestCase
         Livewire::test(PaymentPage::class)
             ->call('openPayment', $this->employee->id)
             ->call('payOnline', $this->invoice->id)
-            ->assertNotified('QRIS Midtrans belum dapat dibuka');
+            ->assertNotified('Pembayaran Midtrans belum dapat dibuka');
 
         $this->assertSame('pending', $transaction->refresh()->transaction_status);
         Http::assertSentCount(1);
@@ -256,23 +256,23 @@ class MidtransCheckoutTest extends TestCase
         Http::assertSentCount(1);
     }
 
-    public function test_expired_pending_transaction_gets_new_qris_token(): void
+    public function test_expired_pending_transaction_gets_new_snap_token(): void
     {
         $old = $this->transaction();
         $old->update(['snap_token' => 'expired-token']);
         Http::fake([
             'api.sandbox.midtrans.com/*' => Http::response($this->remoteStatus($old, 'expire')),
-            'app.sandbox.midtrans.com/*' => Http::response(['token' => 'fresh-qris-token']),
+            'app.sandbox.midtrans.com/*' => Http::response(['token' => 'fresh-snap-token']),
         ]);
 
         $checkout = app(MidtransPaymentService::class)->checkout($this->invoice);
 
-        $this->assertSame('fresh-qris-token', $checkout['token']);
+        $this->assertSame('fresh-snap-token', $checkout['token']);
         $this->assertSame('expired', $old->refresh()->transaction_status);
         $this->assertDatabaseCount('midtrans_transactions', 2);
         Http::assertSentCount(2);
         Http::assertSent(fn ($request) => str_starts_with($request->url(), 'https://app.sandbox.midtrans.com/')
-            && $request['enabled_payments'] === ['other_qris']);
+            && ! isset($request['enabled_payments']));
     }
 
     public function test_404_with_unexpired_snap_session_does_not_create_replacement(): void
@@ -513,7 +513,7 @@ class MidtransCheckoutTest extends TestCase
 
         Http::assertSent(fn ($request) => $request['transaction_details']['gross_amount'] === 15000
             && $request['item_details'][0]['price'] === 15000
-            && $request['enabled_payments'] === ['other_qris']);
+            && ! isset($request['enabled_payments']));
         $this->assertDatabaseHas('midtrans_transactions', [
             'payment_invoice_id' => $this->invoice->id,
             'gross_amount' => 15000,
@@ -538,38 +538,39 @@ class MidtransCheckoutTest extends TestCase
         $this->assertSame(25000.0, (float) PaymentTransaction::query()->where('payment_invoice_id', $this->invoice->id)->sum('amount'));
     }
 
-    public function test_non_qris_settlement_is_rejected(): void
+    public function test_bank_transfer_settlement_is_accepted(): void
     {
         $transaction = $this->transaction();
         Http::fake(['api.sandbox.midtrans.com/*' => Http::response(array_merge($this->remoteStatus($transaction), ['payment_type' => 'bank_transfer']))]);
 
         $this->postJson(route('payments.midtrans.notification'), $this->notification($transaction))
-            ->assertUnprocessable();
+            ->assertOk();
 
-        $this->assertSame(PaymentInvoice::STATUS_UNPAID, $this->invoice->refresh()->status);
+        $this->assertSame(PaymentInvoice::STATUS_PAID, $this->invoice->refresh()->status);
+        $this->assertSame('bank_transfer', $transaction->refresh()->payment_type);
     }
 
-    public function test_other_qris_acquirer_settlement_is_accepted(): void
+    public function test_other_midtrans_payment_type_is_accepted(): void
     {
         $transaction = $this->transaction();
-        Http::fake(['api.sandbox.midtrans.com/*' => Http::response(array_merge($this->remoteStatus($transaction), ['payment_type' => 'gopay']))]);
+        Http::fake(['api.sandbox.midtrans.com/*' => Http::response(array_merge($this->remoteStatus($transaction), ['payment_type' => 'credit_card']))]);
 
         $this->postJson(route('payments.midtrans.notification'), $this->notification($transaction))
             ->assertOk();
 
         $this->assertSame(PaymentInvoice::STATUS_PAID, $this->invoice->refresh()->status);
-        $this->assertSame('gopay', $transaction->refresh()->payment_type);
+        $this->assertSame('credit_card', $transaction->refresh()->payment_type);
     }
 
-    public function test_other_qris_snap_alias_is_not_accepted_as_webhook_payment_type(): void
+    public function test_snap_payment_alias_is_accepted_without_qris_only_restriction(): void
     {
         $transaction = $this->transaction();
         Http::fake(['api.sandbox.midtrans.com/*' => Http::response(array_merge($this->remoteStatus($transaction), ['payment_type' => 'other_qris']))]);
 
         $this->postJson(route('payments.midtrans.notification'), $this->notification($transaction))
-            ->assertStatus(422);
+            ->assertOk();
 
-        $this->assertSame(PaymentInvoice::STATUS_UNPAID, $this->invoice->refresh()->status);
+        $this->assertSame(PaymentInvoice::STATUS_PAID, $this->invoice->refresh()->status);
     }
 
     public function test_sandbox_keys_cannot_be_used_in_production_mode(): void
@@ -614,7 +615,7 @@ class MidtransCheckoutTest extends TestCase
         Livewire::test(ListBillings::class)
             ->assertCanSeeTableRecords([$this->invoice])
             ->callTableAction('pay', $this->invoice)
-            ->assertNotified('QRIS Midtrans belum dapat dibuka');
+            ->assertNotified('Pembayaran Midtrans belum dapat dibuka');
 
         $this->assertSame('pending', $transaction->refresh()->transaction_status);
         Http::assertSentCount(1);

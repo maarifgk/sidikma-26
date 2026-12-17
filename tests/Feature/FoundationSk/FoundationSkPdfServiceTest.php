@@ -165,4 +165,23 @@ class FoundationSkPdfServiceTest extends TestCase
         $this->assertStringContainsString('<span>Ditetapkan di</span><b>:</b><span>Gunungkidul</span>', $html);
         $this->assertStringContainsString('<span>Pada Tanggal</span>', $html);
     }
+
+    public function test_uppercase_source_data_is_tidied_in_the_document(): void
+    {
+        $school = new \App\Models\School(['name' => 'MI YAPPI BALEHARJO', 'school_level' => 'MI']);
+        $employee = new Employee(['name' => 'SITI AMINAH, S.PD.I', 'birth_place' => 'WONOSARI', 'birth_date' => '1990-05-17', 'program_study' => 'PENDIDIKAN GURU MADRASAH IBTIDAIYAH (PGMI)']);
+        $employee->setRelation('currentAssignment', null)->setRelation('school', $school);
+        $user = new User(['name' => 'X']);
+        $user->setRelation('employee', $employee);
+        $template = new FoundationSkTemplate();
+        $template->forceFill(['name' => 'T', 'paper_size' => 'A4', 'orientation' => 'portrait', 'builder_data' => [
+            'sections' => ['menetapkan' => "Pertama : x\n1. Nama : <<Nama>>\n2. TTL : {{tempat_lahir}}\n3. Prodi : <<Program Studi>>\n4. Sekolah : <<Asal Madrasah/Sekolah>>"],
+        ]])->syncOriginal();
+
+        $html = app(FoundationSkPdfService::class)->renderHtml($template, $user, []);
+
+        foreach (['>Siti Aminah, S.Pd.I<', '>Wonosari<', '>Pendidikan Guru Madrasah Ibtidaiyah (PGMI)<', '>MI YAPPI Baleharjo<'] as $expected) {
+            $this->assertStringContainsString($expected, $html);
+        }
+    }
 }

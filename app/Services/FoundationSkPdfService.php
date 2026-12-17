@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\{FoundationSkTemplate, User};
+use App\Support\TextFormat;
 use Carbon\Carbon;
 use Barryvdh\DomPDF\Facade\Pdf;
 
@@ -54,7 +55,10 @@ class FoundationSkPdfService
         };
         $orDash = static fn (mixed $value): string => filled($value) ? (string) $value : '-';
 
-        $name = $employee?->name ?: $user?->name ?: $user?->nama_lengkap;
+        $name = TextFormat::personName($employee?->name ?: $user?->name ?: $user?->nama_lengkap);
+        $birthPlace = TextFormat::title($employee?->birth_place);
+        $study = TextFormat::title($employee?->program_study);
+        $schoolName = TextFormat::title($school?->name);
         $code = $employee?->employee_code;
         $start = $assignment?->start_date;
         $end = $assignment?->end_date;
@@ -74,13 +78,13 @@ class FoundationSkPdfService
             'nis' => $orDash($code), 'employee_code' => $orDash($code), 'ewanugk' => $orDash($code),
             'nip' => $orDash($employee?->nip),
             'nuptk' => $orDash($employee?->nuptk), 'nuptk_npk' => $orDash($employee?->nuptk),
-            'tempat_lahir' => $orDash($employee?->birth_place),
+            'tempat_lahir' => $orDash($birthPlace),
             'tgl_lahir' => $long($employee?->birth_date), 'tanggal_lahir' => $long($employee?->birth_date),
-            'tempat_tanggal_lahir' => $orDash($employee?->birth_place).', '.$long($employee?->birth_date),
+            'tempat_tanggal_lahir' => $orDash($birthPlace).', '.$long($employee?->birth_date),
             'alamat' => $address, 'alamat_html' => $address,
             // pendidikan & status
             'pendidikan' => $education, 'pendidikan_terakhir' => $education, 'tmt_mulai' => $education,
-            'program_studi' => $orDash($employee?->program_study), 'prodi_studi' => $orDash($employee?->program_study),
+            'program_studi' => $orDash($study), 'prodi_studi' => $orDash($study),
             'status_kepegawaian' => $status, 'nama_jurusan' => $status,
             'jenis_pegawai' => $orDash($employee?->employee_type),
             // penugasan
@@ -90,7 +94,7 @@ class FoundationSkPdfService
             'masa_aktif' => $validity,
             'gaji_pokok' => '-', 'tunjangan_lain' => '-',
             // sekolah ("nama_kelas" di editor = nama madrasah/sekolah)
-            'nama_sekolah' => $orDash($school?->name), 'nama_kelas' => $orDash($school?->name),
+            'nama_sekolah' => $orDash($schoolName), 'nama_kelas' => $orDash($schoolName),
             'alamat_sekolah' => $orDash($school?->address), 'npsn' => $orDash($school?->npsn), 'jenjang_sekolah' => $orDash($school?->school_level),
             // dokumen
             'periode' => $orDash($period), 'periode_sk' => $orDash($period), 'tahun' => $year,

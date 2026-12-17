@@ -38,46 +38,67 @@ class FoundationSkPdfService
         return $this->document($template, $this->replacePlaceholders((string) ($template->content ?? $template->html_template), $this->placeholderMap($user, $values)), (string) ($template->custom_css ?? $template->css_template));
     }
 
+    /**
+     * Peta placeholder -> nilai. Nama token mengikuti daftar "Placeholder Data Users" di editor template.
+     * Token yang tidak dikenal tidak pernah menghasilkan error; ditampilkan sebagai "-".
+     */
     private function placeholderMap(?User $user, array $values): array
     {
         $employee = $user?->employee;
         $assignment = $employee?->currentAssignment;
-        $school = $assignment?->school ?: $employee?->school;
-        $date = static function (mixed $value, string $format = 'd-m-Y'): string {
+        $school = $assignment?->school ?: $employee?->school ?: $user?->memberships()->active()->first()?->school;
+
+        $long = static function (mixed $value): string {
             if (blank($value)) return '-';
-            try { return Carbon::parse($value)->format($format); } catch (\Throwable) { return (string) $value; }
+            try { return Carbon::parse($value)->locale('id')->translatedFormat('j F Y'); } catch (\Throwable) { return (string) $value; }
         };
+        $orDash = static fn (mixed $value): string => filled($value) ? (string) $value : '-';
+
         $name = $employee?->name ?: $user?->name ?: $user?->nama_lengkap;
-        $employeeCode = $employee?->employee_code;
-        $period = $values['periode'] ?? '-';
-        $year = $values['tahun'] ?? (preg_match('/(20\d{2}|19\d{2})/', (string) $period, $match) ? (int) $match[1] : now()->year);
+        $code = $employee?->employee_code;
+        $start = $assignment?->start_date;
+        $end = $assignment?->end_date;
+        $period = (string) ($values['periode'] ?? '');
+        $year = $values['tahun'] ?? (preg_match('/(19|20)\d{2}/', $period, $match) ? (int) $match[0] : now()->year);
+        $skDate = $values['tanggal_sk'] ?? $long(now());
+        $status = $employee ? $employee::employmentStatusLabel($employee->employment_status) : '-';
+        $education = $orDash($employee?->last_education);
+        $address = $orDash(preg_replace('/\s*[\r\n]+\s*/', ', ', (string) $employee?->address));
+        $validity = blank($start) ? '-' : ($long($start).(blank($end) ? ' s.d. selesai' : ' s.d. '.$long($end)));
 
         return array_merge([
-            'nama_lengkap' => $name, 'nama' => $name, 'name' => $name,
-            'email' => $employee?->email ?: $user?->email,
-            'nik' => $employee?->nik,
-            'nis' => $employeeCode, 'employee_code' => $employeeCode, 'ewanugk' => $employeeCode,
-            'nip' => $employee?->nip, 'nuptk' => $employee?->nuptk, 'nuptk_npk' => $employee?->nuptk,
-            'tempat_lahir' => $employee?->birth_place,
-            'tanggal_lahir' => $date($employee?->birth_date), 'tgl_lahir' => $date($employee?->birth_date),
-            'tempat_tanggal_lahir' => trim(($employee?->birth_place ?: '-').' / '.$date($employee?->birth_date)),
-            'jabatan' => $assignment?->position?->name,
-            'tmt' => $date($assignment?->start_date), 'tmt_pertama' => $date($assignment?->start_date),
-            'tanggal_mulai' => $date($assignment?->start_date), 'tanggal_berakhir' => $date($assignment?->end_date),
-            'tmt_mulai' => $date($assignment?->start_date), 'tanggal_selesai' => $date($assignment?->end_date),
-            'pendidikan' => $employee?->last_education, 'pendidikan_terakhir' => $employee?->last_education,
-            'program_studi' => $employee?->program_study, 'prodi_studi' => $employee?->program_study,
-            'alamat' => $employee?->address,
-            'status_kepegawaian' => $employee ? $employee::employmentStatusLabel($employee->employment_status) : null,
-            'jenis_pegawai' => $employee?->employee_type,
-            'nama_sekolah' => $school?->name, 'alamat_sekolah' => $school?->address,
-            'npsn' => $school?->npsn, 'jenjang_sekolah' => $school?->school_level,
-            'periode' => $period, 'periode_sk' => $period, 'tahun' => $year,
-            'tanggal_cetak' => now()->format('d-m-Y'),
+            // identitas
+            'nama_lengkap' => $orDash($name), 'nama' => $orDash($name), 'name' => $orDash($name),
+            'email' => $orDash($employee?->email ?: $user?->email),
+            'nik' => $orDash($employee?->nik),
+            'nis' => $orDash($code), 'employee_code' => $orDash($code), 'ewanugk' => $orDash($code),
+            'nip' => $orDash($employee?->nip),
+            'nuptk' => $orDash($employee?->nuptk), 'nuptk_npk' => $orDash($employee?->nuptk),
+            'tempat_lahir' => $orDash($employee?->birth_place),
+            'tgl_lahir' => $long($employee?->birth_date), 'tanggal_lahir' => $long($employee?->birth_date),
+            'tempat_tanggal_lahir' => $orDash($employee?->birth_place).', '.$long($employee?->birth_date),
+            'alamat' => $address, 'alamat_html' => $address,
+            // pendidikan & status
+            'pendidikan' => $education, 'pendidikan_terakhir' => $education, 'tmt_mulai' => $education,
+            'program_studi' => $orDash($employee?->program_study), 'prodi_studi' => $orDash($employee?->program_study),
+            'status_kepegawaian' => $status, 'nama_jurusan' => $status,
+            'jenis_pegawai' => $orDash($employee?->employee_type),
+            // penugasan
+            'jabatan' => $orDash($assignment?->position?->name), 'ketugasan' => $orDash($assignment?->position?->name),
+            'tmt' => $long($start), 'tmt_pertama' => $long($employee?->assignments()->min('start_date') ?? $start),
+            'tanggal_mulai' => $long($start), 'tanggal_berakhir' => $long($end), 'tanggal_selesai' => $long($end),
+            'masa_aktif' => $validity,
+            'gaji_pokok' => '-', 'tunjangan_lain' => '-',
+            // sekolah ("nama_kelas" di editor = nama madrasah/sekolah)
+            'nama_sekolah' => $orDash($school?->name), 'nama_kelas' => $orDash($school?->name),
+            'alamat_sekolah' => $orDash($school?->address), 'npsn' => $orDash($school?->npsn), 'jenjang_sekolah' => $orDash($school?->school_level),
+            // dokumen
+            'periode' => $orDash($period), 'periode_sk' => $orDash($period), 'tahun' => $year,
             'nomor_sk' => $values['nomor_sk'] ?? '0001/SK/YYS/'.$year,
-            'teks_nomor_sk' => $values['teks_nomor_sk'] ?? '-',
-            'tanggal_penetapan' => $values['tanggal_penetapan'] ?? now()->format('d-m-Y'),
-            'tanggal_sk' => $values['tanggal_sk'] ?? now()->format('d-m-Y'),
+            'teks_nomor_sk' => $orDash($values['teks_nomor_sk'] ?? null),
+            'tanggal_penetapan' => $values['tanggal_penetapan'] ?? $skDate, 'tanggal_sk' => $skDate,
+            'tanggal_cetak' => $long(now()), 'waktu_cetak' => now()->format('d-m-Y H:i'),
+            'bulan' => now()->locale('id')->translatedFormat('F'),
         ], $values);
     }
 

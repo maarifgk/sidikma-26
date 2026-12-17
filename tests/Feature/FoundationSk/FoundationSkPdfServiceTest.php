@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\FoundationSk;
 
-use App\Models\{Employee, FoundationSkTemplate, User};
+use App\Models\{Employee, EmployeeAssignment, FoundationSkTemplate, User};
 use App\Services\FoundationSkPdfService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -74,10 +74,67 @@ class FoundationSkPdfServiceTest extends TestCase
 
         $html = app(FoundationSkPdfService::class)->renderHtml($template, $user, ['nomor_sk' => '0007/SK', 'tanggal_penetapan' => '01-07-2026']);
 
-        foreach (['Nomor : 0007/SK', 'Siti Guru', 'Wonosari', '17-05-1990', 'class="signature"', 'Ketua Uji', '01-07-2026', 'class="copies"', 'Kepala Siti Guru'] as $expected) {
+        foreach (['Nomor : 0007/SK', 'Siti Guru', 'Wonosari', '17 Mei 1990', 'class="signature"', 'Ketua Uji', '01-07-2026', 'class="copies"', 'Kepala Siti Guru'] as $expected) {
             $this->assertStringContainsString($expected, $html);
         }
         $this->assertStringNotContainsString('{{', $html);
         $this->assertStringStartsWith('%PDF-', app(FoundationSkPdfService::class)->pdf($template, $user, ['nomor_sk' => '0007/SK']));
+    }
+
+    private function completeTeacher(): User
+    {
+        $foundation = \App\Models\Foundation::factory()->create();
+        $school = \App\Models\School::create(['foundation_id' => $foundation->id, 'name' => "MI Ma'arif Contoh", 'npsn' => '20400001', 'school_level' => 'MI', 'address' => 'Jl. Sekolah 1', 'is_active' => true]);
+        $user = User::factory()->create(['name' => 'Siti Aminah']);
+        $employee = Employee::factory()->create([
+            'user_id' => $user->id, 'school_id' => $school->id, 'foundation_id' => $foundation->id, 'is_active' => true, 'name' => 'Siti Aminah',
+            'employee_code' => 'EW-0099', 'nuptk' => '1234567890', 'nip' => null, 'birth_place' => 'Wonosari', 'birth_date' => '1990-05-17',
+            'last_education' => 'S1', 'program_study' => 'PGMI', 'employment_status' => 'GTY', 'address' => "Jl. Mawar 5\nWonosari",
+        ]);
+        $position = \App\Models\EmployeePosition::factory()->create(['name' => 'Guru Kelas']);
+        EmployeeAssignment::factory()->create([
+            'employee_id' => $employee->id, 'employee_position_id' => $position->id, 'foundation_id' => $foundation->id, 'school_id' => $school->id,
+            'start_date' => '2024-07-01', 'end_date' => '2027-06-30', 'decree_period' => 'Juli', 'status' => 'active',
+        ]);
+
+        return User::query()->with('employee')->find($user->id);
+    }
+
+    public function test_every_editor_placeholder_is_filled_from_real_teacher_data(): void
+    {
+        $user = $this->completeTeacher();
+        $tokens = ['nama_lengkap', 'email', 'nis', 'nuptk', 'nip', 'tempat_lahir', 'tgl_lahir', 'tmt', 'alamat', 'nama_kelas', 'nama_sekolah', 'nama_jurusan',
+            'ketugasan', 'periode_sk', 'tmt_mulai', 'prodi_studi', 'nomor_sk', 'tanggal_sk', 'tanggal_mulai', 'tanggal_selesai', 'masa_aktif', 'tahun'];
+        $template = $this->template(['builder_data' => [
+            'header' => ['top_text' => 'KOP'], 'decision' => ['title' => 'SK', 'number' => 'Nomor : {{nomor_sk}}'],
+            'sections' => ['menetapkan' => collect($tokens)->map(fn ($t) => "$t=[[{{{$t}}}]]")->implode("\n")],
+        ]]);
+
+        $html = app(FoundationSkPdfService::class)->renderHtml($template, $user, ['nomor_sk' => '0042/SK.LPM/VII/2027', 'tanggal_sk' => '1 Juli 2027', 'periode' => 'Juli', 'periode_sk' => 'Juli 2027', 'tahun' => 2027]);
+
+        $expected = [
+            'nama_lengkap' => 'Siti Aminah', 'nis' => 'EW-0099', 'nuptk' => '1234567890', 'tempat_lahir' => 'Wonosari', 'tgl_lahir' => '17 Mei 1990',
+            'tmt' => '1 Juli 2024', 'alamat' => 'Jl. Mawar 5, Wonosari', 'nama_kelas' => "MI Ma&#039;arif Contoh", 'nama_sekolah' => "MI Ma&#039;arif Contoh",
+            'ketugasan' => 'Guru Kelas', 'periode_sk' => 'Juli 2027', 'tmt_mulai' => 'S1', 'prodi_studi' => 'PGMI', 'nomor_sk' => '0042/SK.LPM/VII/2027',
+            'tanggal_sk' => '1 Juli 2027', 'tanggal_mulai' => '1 Juli 2024', 'tanggal_selesai' => '30 Juni 2027', 'masa_aktif' => '1 Juli 2024 s.d. 30 Juni 2027', 'tahun' => '2027',
+        ];
+        foreach ($expected as $token => $value) {
+            $this->assertStringContainsString("$token=[[$value]]", $html, "Placeholder {{{$token}}} tidak terisi benar");
+        }
+        $this->assertStringContainsString('Nomor : 0042/SK.LPM/VII/2027', $html);
+        $this->assertStringContainsString('nama_jurusan=[[', $html);
+        $this->assertStringNotContainsString('{{', $html);
+    }
+
+    public function test_template_preview_uses_real_teacher_data_and_sample_number(): void
+    {
+        $this->seed(\Database\Seeders\RolePermissionSeeder::class);
+        $this->completeTeacher();
+        $admin = User::factory()->create();
+        $admin->assignRole(User::ROLE_ADMIN_INDUK);
+        $admin->givePermissionTo(['sk-yayasan.view', 'sk-yayasan.manage']);
+        $template = $this->template();
+
+        $this->actingAs($admin)->get(route('foundation-sk.templates.preview', $template))->assertOk()->assertHeader('Content-Type', 'application/pdf');
     }
 }

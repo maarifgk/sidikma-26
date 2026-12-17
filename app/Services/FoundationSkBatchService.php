@@ -165,6 +165,7 @@ class FoundationSkBatchService
 
         return [
             'periode' => $draft->batch->decree_period ?: (string) $date->year,
+            'periode_sk' => trim($draft->batch->decree_period.' '.$date->year),
             'tahun' => $date->year,
             'nomor_sk' => (string) $draft->nomor_sk,
             'teks_nomor_sk' => (string) $draft->batch->nomor_text,

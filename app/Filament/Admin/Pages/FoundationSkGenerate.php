@@ -33,6 +33,8 @@ class FoundationSkGenerate extends Page
     public int $digitNomor = 4;
     public string $nomorText = '';
     public string $tanggalSk = '';
+    public string $berlakuMulai = '';
+    public string $berlakuSampai = '';
     public string $signerName = '';
     public string $signerTitle = '';
 
@@ -142,12 +144,16 @@ class FoundationSkGenerate extends Page
             'digit_nomor' => $batch->digit_nomor,
             'nomor_text' => (string) $batch->nomor_text,
             'tanggal_sk' => $batch->tanggal_sk->format('Y-m-d'),
+            'berlaku_mulai' => $batch->berlaku_mulai?->format('Y-m-d') ?? '',
+            'berlaku_sampai' => $batch->berlaku_sampai?->format('Y-m-d') ?? '',
             'signer_name' => (string) $batch->signer_name,
             'signer_title' => (string) $batch->signer_title,
         ];
         $this->edits = $batch->drafts->mapWithKeys(fn (FoundationSkDraft $d): array => [$d->id => [
             'nomor_urut' => $d->nomor_urut,
             'tanggal_sk' => $d->tanggal_sk->format('Y-m-d'),
+            'berlaku_mulai' => $d->berlaku_mulai?->format('Y-m-d') ?? '',
+            'berlaku_sampai' => $d->berlaku_sampai?->format('Y-m-d') ?? '',
             'signer_name' => (string) $d->signer_name,
             'signer_title' => (string) $d->signer_title,
         ]])->all();
@@ -164,9 +170,11 @@ class FoundationSkGenerate extends Page
             'digitNomor' => ['required', 'integer', 'min:1', 'max:10'],
             'nomorText' => ['nullable', 'string', 'max:150'],
             'tanggalSk' => ['required', 'date'],
+            'berlakuMulai' => ['nullable', 'date'],
+            'berlakuSampai' => array_filter(['nullable', 'date', filled($this->berlakuMulai) ? 'after_or_equal:berlakuMulai' : null]),
             'signerName' => ['nullable', 'string', 'max:150'],
             'signerTitle' => ['nullable', 'string', 'max:150'],
-        ], [], ['name' => 'nama generate', 'templateId' => 'template', 'nomorAwal' => 'nomor mulai', 'tanggalSk' => 'tanggal SK']);
+        ], [], ['name' => 'nama generate', 'templateId' => 'template', 'nomorAwal' => 'nomor mulai', 'tanggalSk' => 'tanggal SK', 'berlakuMulai' => 'berlaku mulai', 'berlakuSampai' => 'berlaku sampai']);
 
         if ($this->scope === FoundationSkBatch::SCOPE_USER && ! $this->userId) { $this->addError('userId', 'Pilih guru/pegawai.'); return; }
         if ($this->scope === FoundationSkBatch::SCOPE_SCHOOL && ! $this->schoolId) { $this->addError('schoolId', 'Pilih sekolah.'); return; }
@@ -184,6 +192,8 @@ class FoundationSkGenerate extends Page
                 'digit_nomor' => $this->digitNomor,
                 'nomor_text' => trim($this->nomorText) ?: null,
                 'tanggal_sk' => $this->tanggalSk,
+                'berlaku_mulai' => $this->berlakuMulai ?: null,
+                'berlaku_sampai' => $this->berlakuSampai ?: null,
                 'signer_name' => trim($this->signerName) ?: null,
                 'signer_title' => trim($this->signerTitle) ?: null,
             ], auth()->user());
@@ -218,6 +228,8 @@ class FoundationSkGenerate extends Page
             'batchForm.digit_nomor' => ['required', 'integer', 'min:1', 'max:10'],
             'batchForm.nomor_text' => ['nullable', 'string', 'max:150'],
             'batchForm.tanggal_sk' => ['required', 'date'],
+            'batchForm.berlaku_mulai' => ['nullable', 'date'],
+            'batchForm.berlaku_sampai' => array_filter(['nullable', 'date', filled($this->batchForm['berlaku_mulai'] ?? null) ? 'after_or_equal:batchForm.berlaku_mulai' : null]),
             'batchForm.signer_name' => ['nullable', 'string', 'max:150'],
             'batchForm.signer_title' => ['nullable', 'string', 'max:150'],
         ]);
@@ -228,6 +240,8 @@ class FoundationSkGenerate extends Page
             'digit_nomor' => (int) $form['digit_nomor'],
             'nomor_text' => trim((string) $form['nomor_text']) ?: null,
             'tanggal_sk' => $form['tanggal_sk'],
+            'berlaku_mulai' => $form['berlaku_mulai'] ?: null,
+            'berlaku_sampai' => $form['berlaku_sampai'] ?: null,
             'signer_name' => trim((string) $form['signer_name']) ?: null,
             'signer_title' => trim((string) $form['signer_title']) ?: null,
         ], $renumber, auth()->user());
@@ -243,6 +257,8 @@ class FoundationSkGenerate extends Page
         $this->validate([
             "edits.{$draftId}.nomor_urut" => ['required', 'integer', 'min:1'],
             "edits.{$draftId}.tanggal_sk" => ['required', 'date'],
+            "edits.{$draftId}.berlaku_mulai" => ['nullable', 'date'],
+            "edits.{$draftId}.berlaku_sampai" => array_filter(['nullable', 'date', filled($this->edits[$draftId]['berlaku_mulai'] ?? null) ? "after_or_equal:edits.{$draftId}.berlaku_mulai" : null]),
             "edits.{$draftId}.signer_name" => ['nullable', 'string', 'max:150'],
             "edits.{$draftId}.signer_title" => ['nullable', 'string', 'max:150'],
         ]);

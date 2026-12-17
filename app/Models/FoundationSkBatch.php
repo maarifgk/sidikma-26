@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\{BelongsTo, HasMany};
 
-#[Fillable(['name', 'sk_template_id', 'scope', 'school_id', 'user_id', 'decree_period', 'nomor_awal', 'digit_nomor', 'nomor_text', 'tanggal_sk', 'signer_name', 'signer_title', 'status', 'created_by'])]
+#[Fillable(['name', 'sk_template_id', 'scope', 'school_id', 'user_id', 'decree_period', 'nomor_awal', 'digit_nomor', 'nomor_text', 'tanggal_sk', 'berlaku_mulai', 'berlaku_sampai', 'signer_name', 'signer_title', 'status', 'created_by'])]
 class FoundationSkBatch extends Model
 {
     public const SCOPE_USER = 'user';
@@ -15,7 +15,7 @@ class FoundationSkBatch extends Model
 
     protected function casts(): array
     {
-        return ['tanggal_sk' => 'date', 'nomor_awal' => 'integer', 'digit_nomor' => 'integer'];
+        return ['tanggal_sk' => 'date', 'berlaku_mulai' => 'date', 'berlaku_sampai' => 'date', 'nomor_awal' => 'integer', 'digit_nomor' => 'integer'];
     }
 
     public function template(): BelongsTo { return $this->belongsTo(FoundationSkTemplate::class, 'sk_template_id'); }

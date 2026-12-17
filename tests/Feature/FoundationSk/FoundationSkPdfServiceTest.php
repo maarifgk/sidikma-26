@@ -184,4 +184,22 @@ class FoundationSkPdfServiceTest extends TestCase
             $this->assertStringContainsString($expected, $html);
         }
     }
+
+    public function test_masa_berlaku_from_values_overrides_assignment_dates(): void
+    {
+        $employee = new Employee(['name' => 'Budi']);
+        $employee->setRelation('currentAssignment', new EmployeeAssignment(['start_date' => '2024-07-01', 'end_date' => '2025-06-30']));
+        $user = new User(['name' => 'Budi']);
+        $user->setRelation('employee', $employee);
+        $template = new FoundationSkTemplate();
+        $template->forceFill(['name' => 'T', 'paper_size' => 'A4', 'orientation' => 'portrait', 'builder_data' => [
+            'sections' => ['menetapkan' => 'Pertama : mulai <<Tanggal Berlaku>> sampai <<Tanggal Berakhir>> ({{masa_aktif}})'],
+        ]])->syncOriginal();
+
+        $html = app(FoundationSkPdfService::class)->renderHtml($template, $user, ['berlaku_mulai' => '2027-01-01', 'berlaku_sampai' => '2027-12-31']);
+        $this->assertStringContainsString('mulai 1 Januari 2027 sampai 31 Desember 2027 (1 Januari 2027 s.d. 31 Desember 2027)', $html);
+
+        $fallback = app(FoundationSkPdfService::class)->renderHtml($template, $user, []);
+        $this->assertStringContainsString('mulai 1 Juli 2024 sampai 30 Juni 2025', $fallback);
+    }
 }

@@ -68,13 +68,15 @@
                     </div>
 
                     <div>
-                        <h3 class="skx-step-title">4. Tanggal &amp; penandatangan</h3>
+                        <h3 class="skx-step-title">4. Tanggal, masa berlaku &amp; penandatangan</h3>
                         <div class="skx-grid cols-3">
                             <div class="skx-field"><label>Tanggal SK</label><input type="date" wire:model.live="tanggalSk" required>@error('tanggalSk')<p class="skx-error">{{ $message }}</p>@enderror</div>
+                            <div class="skx-field"><label>Masa berlaku: mulai tanggal</label><input type="date" wire:model="berlakuMulai">@error('berlakuMulai')<p class="skx-error">{{ $message }}</p>@enderror</div>
+                            <div class="skx-field"><label>Masa berlaku: sampai tanggal</label><input type="date" wire:model="berlakuSampai">@error('berlakuSampai')<p class="skx-error">{{ $message }}</p>@enderror</div>
                             <div class="skx-field"><label>Nama penandatangan</label><input type="text" wire:model="signerName"></div>
                             <div class="skx-field"><label>Jabatan penandatangan</label><input type="text" wire:model="signerTitle"></div>
                         </div>
-                        <small style="color:var(--skx-muted)">Nilai awal diambil dari template. Kosongkan untuk memakai isi template apa adanya.</small>
+                        <small style="color:var(--skx-muted)">Penandatangan: nilai awal dari template, kosongkan untuk memakai isi template. Masa berlaku tampil di SK pada penanda <code>@{{tanggal_mulai}}</code>/<code>&lt;&lt;Tanggal Berlaku&gt;&gt;</code> dan <code>@{{tanggal_selesai}}</code>/<code>&lt;&lt;Tanggal Berakhir&gt;&gt;</code>; kosongkan untuk memakai tanggal penugasan guru.</small>
                     </div>
 
                     <div class="skx-actions" style="justify-content:flex-end"><x-filament::button type="submit" icon="heroicon-o-document-plus" wire:loading.attr="disabled" wire:target="createBatch" :disabled="$targetCount === 0">Buat draft</x-filament::button></div>
@@ -113,6 +115,8 @@
                         <div class="skx-field"><label>Jumlah digit</label><input type="number" min="1" max="10" wire:model="batchForm.digit_nomor"></div>
                         <div class="skx-field" style="grid-column:span 2"><label>Teks setelah nomor</label><input type="text" wire:model="batchForm.nomor_text"></div>
                         <div class="skx-field"><label>Tanggal SK</label><input type="date" wire:model="batchForm.tanggal_sk">@error('batchForm.tanggal_sk')<p class="skx-error">{{ $message }}</p>@enderror</div>
+                        <div class="skx-field"><label>Berlaku mulai</label><input type="date" wire:model="batchForm.berlaku_mulai">@error('batchForm.berlaku_mulai')<p class="skx-error">{{ $message }}</p>@enderror</div>
+                        <div class="skx-field"><label>Berlaku sampai</label><input type="date" wire:model="batchForm.berlaku_sampai">@error('batchForm.berlaku_sampai')<p class="skx-error">{{ $message }}</p>@enderror</div>
                         <div class="skx-field" style="grid-column:span 2"><label>Nama penandatangan</label><input type="text" wire:model="batchForm.signer_name"></div>
                         <div class="skx-field"><label>Jabatan penandatangan</label><input type="text" wire:model="batchForm.signer_title"></div>
                     </div>
@@ -128,7 +132,7 @@
             <section class="skx-card">
                 <div class="skx-card-head"><h3>Draft SK ({{ $pending }} menunggu, {{ $done }} sudah PDF)</h3><p>Periksa tiap baris. <strong>Preview</strong> membuka PDF sesuai template dengan data guru tanpa menyimpan apa pun.</p></div>
                 <div class="skx-table-wrap"><table class="skx-table">
-                    <thead><tr><th>No.</th><th>Guru/Pegawai</th><th>Nomor urut</th><th>Nomor SK</th><th>Tanggal SK</th><th>Penandatangan</th><th>Status</th><th>Aksi</th></tr></thead>
+                    <thead><tr><th>No.</th><th>Guru/Pegawai</th><th>Nomor urut</th><th>Nomor SK</th><th>Tanggal SK</th><th>Masa berlaku</th><th>Penandatangan</th><th>Status</th><th>Aksi</th></tr></thead>
                     <tbody>
                     @foreach($drafts as $draft)
                         @php($locked = $draft->isGenerated())
@@ -139,6 +143,7 @@
                             <td style="width:7rem"><input type="number" min="1" style="width:100%" class="skx-mini" @disabled($locked) wire:model.blur="edits.{{ $draft->id }}.nomor_urut" wire:change="saveDraft({{ $draft->id }})">@error("edits.{$draft->id}.nomor_urut")<p class="skx-error">{{ $message }}</p>@enderror</td>
                             <td style="white-space:nowrap">{{ $draft->nomor_sk }}</td>
                             <td style="width:9.5rem"><input type="date" class="skx-mini" @disabled($locked) wire:model.blur="edits.{{ $draft->id }}.tanggal_sk" wire:change="saveDraft({{ $draft->id }})"></td>
+                            <td style="width:9.5rem"><input type="date" class="skx-mini" title="Berlaku mulai" @disabled($locked) wire:model.blur="edits.{{ $draft->id }}.berlaku_mulai" wire:change="saveDraft({{ $draft->id }})"><input type="date" class="skx-mini" title="Berlaku sampai" style="margin-top:.25rem" @disabled($locked) wire:model.blur="edits.{{ $draft->id }}.berlaku_sampai" wire:change="saveDraft({{ $draft->id }})">@error("edits.{$draft->id}.berlaku_sampai")<p class="skx-error">{{ $message }}</p>@enderror</td>
                             <td style="min-width:14rem"><input type="text" class="skx-mini" placeholder="Nama" @disabled($locked) wire:model.blur="edits.{{ $draft->id }}.signer_name" wire:change="saveDraft({{ $draft->id }})"><input type="text" class="skx-mini" placeholder="Jabatan" style="margin-top:.25rem" @disabled($locked) wire:model.blur="edits.{{ $draft->id }}.signer_title" wire:change="saveDraft({{ $draft->id }})"></td>
                             <td>@if($locked)<span class="skx-badge ok">PDF siap</span>@elseif($hasExisting)<span class="skx-badge warn">Sudah punya SK</span>@else<span class="skx-badge">Draft</span>@endif</td>
                             <td style="white-space:nowrap">

@@ -62,13 +62,16 @@ class FoundationSkPdfService
         $code = $employee?->employee_code;
         $start = $assignment?->start_date;
         $end = $assignment?->end_date;
+        // Masa berlaku SK yang diisi di generate/draft menggantikan tanggal penugasan.
+        $validFrom = filled($values['berlaku_mulai'] ?? null) ? $values['berlaku_mulai'] : $start;
+        $validTo = filled($values['berlaku_sampai'] ?? null) ? $values['berlaku_sampai'] : $end;
         $period = (string) ($values['periode'] ?? '');
         $year = $values['tahun'] ?? (preg_match('/(19|20)\d{2}/', $period, $match) ? (int) $match[0] : now()->year);
         $skDate = $values['tanggal_sk'] ?? $long(now());
         $status = $employee ? $employee::employmentStatusLabel($employee->employment_status) : '-';
         $education = $orDash($employee?->last_education);
         $address = $orDash(preg_replace('/\s*[\r\n]+\s*/', ', ', (string) $employee?->address));
-        $validity = blank($start) ? '-' : ($long($start).(blank($end) ? ' s.d. selesai' : ' s.d. '.$long($end)));
+        $validity = blank($validFrom) ? '-' : ($long($validFrom).(blank($validTo) ? ' s.d. selesai' : ' s.d. '.$long($validTo)));
 
         return array_merge([
             // identitas
@@ -90,7 +93,7 @@ class FoundationSkPdfService
             // penugasan
             'jabatan' => $orDash($assignment?->position?->name), 'ketugasan' => $orDash($assignment?->position?->name),
             'tmt' => $long($start), 'tmt_pertama' => $long($employee?->assignments()->min('start_date') ?? $start),
-            'tanggal_mulai' => $long($start), 'tanggal_berakhir' => $long($end), 'tanggal_selesai' => $long($end),
+            'tanggal_mulai' => $long($validFrom), 'tanggal_berakhir' => $long($validTo), 'tanggal_selesai' => $long($validTo),
             'masa_aktif' => $validity,
             'gaji_pokok' => '-', 'tunjangan_lain' => '-',
             // sekolah ("nama_kelas" di editor = nama madrasah/sekolah)

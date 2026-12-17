@@ -75,6 +75,22 @@ class FoundationSkBatchServiceTest extends TestCase
         $this->assertSame([], Storage::disk('documents')->allFiles());
     }
 
+    public function test_masa_berlaku_is_copied_to_drafts_editable_and_used_in_preview(): void
+    {
+        $this->teachers(1, 'Januari');
+        $batch = $this->service->createBatch($this->batchData($this->template(), ['berlaku_mulai' => '2027-01-01', 'berlaku_sampai' => '2027-12-31']), $this->admin);
+        $draft = $batch->drafts()->first();
+
+        $this->assertSame('2027-01-01', $draft->berlaku_mulai->toDateString());
+        $this->assertSame('2027-12-31', $draft->berlaku_sampai->toDateString());
+        $values = $this->service->renderValues($draft);
+        $this->assertSame('2027-12-31', $values['berlaku_sampai']);
+
+        $this->service->updateDraft($draft, ['nomor_urut' => $draft->nomor_urut, 'tanggal_sk' => '2027-01-15', 'berlaku_mulai' => '2027-02-01', 'berlaku_sampai' => '', 'signer_name' => 'X', 'signer_title' => 'Y'], $this->admin);
+        $this->assertSame('2027-02-01', $draft->fresh()->berlaku_mulai->toDateString());
+        $this->assertNull($draft->fresh()->berlaku_sampai);
+    }
+
     public function test_user_scope_targets_a_single_teacher(): void
     {
         [$a] = $this->teachers(2);

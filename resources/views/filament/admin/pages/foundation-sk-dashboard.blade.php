@@ -1,8 +1,71 @@
-<div class="sk-dashboard">
-<style>.sk-dashboard{display:grid;gap:1rem}.sk-panel,.sk-card{border-radius:1rem;background:#fff;border:1px solid #e5e7eb;padding:1.1rem;box-shadow:0 3px 12px #0f172a0b}.sk-grid,.sk-panels{display:grid;gap:1rem}.sk-grid{grid-template-columns:repeat(4,1fr)}.sk-panels{grid-template-columns:repeat(2,1fr)}.sk-value{font-size:1.6rem;font-weight:750;color:#065f46}.sk-label{color:#64748b;font-size:.8rem}.sk-actions{display:flex;flex-wrap:wrap;gap:.5rem}.sk-btn{border:0;border-radius:.5rem;padding:.55rem .75rem;background:#047857;color:#fff;text-decoration:none}.sk-table{width:100%;border-collapse:collapse}.sk-table th,.sk-table td{text-align:left;padding:.55rem;border-bottom:1px solid #edf2f7;font-size:.82rem}.sk-badge{border-radius:999px;padding:.2rem .5rem;background:#ecfdf5;color:#047857}@media(max-width:800px){.sk-grid,.sk-panels{grid-template-columns:1fr}}</style>
-<section class="sk-panel"><h2>Dashboard SK Yayasan</h2><p>Kelola template, upload, dan import dokumen SK secara terpusat.</p></section>
-<section class="sk-grid"><div class="sk-card"><span class="sk-label">Total Template</span><div class="sk-value">{{ number_format($totalTemplates) }}</div></div><div class="sk-card"><span class="sk-label">Total Dokumen Upload</span><div class="sk-value">{{ number_format($totalDocuments) }}</div></div><div class="sk-card"><span class="sk-label">Dokumen Tahun Berjalan</span><div class="sk-value">{{ number_format($currentYearDocuments) }}</div></div><div class="sk-card"><span class="sk-label">Admin Sekolah Terhubung SK</span><div class="sk-value">{{ number_format($connectedUsers) }}</div></div></section>
-<div class="sk-panel"><h3>Template SK</h3><div class="sk-actions"><a class="sk-btn" href="{{ \App\Filament\Resources\FoundationSkTemplates\FoundationSkTemplateResource::getUrl('create',panel:'admin',isAbsolute:false) }}">Buat Template</a></div><div style="overflow:auto"><table class="sk-table"><thead><tr><th>Nama</th><th>Status</th><th>Kertas</th><th>Orientasi</th><th>Aksi</th></tr></thead><tbody>@forelse($templates as $record)<tr><td>{{ $record->name }}</td><td><span class="sk-badge">{{ $record->is_active?'Aktif':'Nonaktif' }}</span></td><td>{{ $record->paper_size }}</td><td>{{ $record->orientation }}</td><td class="sk-actions"><a href="{{ route('foundation-sk.templates.preview',['template'=>$record->getKey()]) }}">Preview</a>@if(auth()->user()?->can('sk-yayasan.manage'))<span>Gunakan menu pengiriman ke admin sekolah/madrasah.</span>@endif<a href="{{ \App\Filament\Resources\FoundationSkTemplates\FoundationSkTemplateResource::getUrl('edit',['record'=>$record],panel:'admin',isAbsolute:false) }}">Edit</a></td></tr>@empty<tr><td colspan="5">Belum ada template.</td></tr>@endforelse</tbody></table></div></div>
-<section class="sk-panels"><div class="sk-panel"><h3>Kirim SK ke Admin Sekolah/Madrasah</h3>@if(auth()->user()?->can('sk-yayasan.manage'))<form wire:submit="uploadToSchoolAdmin" class="sk-actions"><select wire:model="uploadAdminId" required><option value="">Pilih admin sekolah/madrasah</option>@foreach($adminRecipients as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select><input type="number" wire:model="tahunSk" required><select wire:model="skTemplateId"><option value="">Tanpa template</option>@foreach($templates as $template)<option value="{{ $template->id }}">{{ $template->name }}</option>@endforeach</select><input type="file" wire:model="uploadFile" accept=".pdf,.jpg,.jpeg,.png" required><button class="sk-btn" type="submit">Kirim SK ke Admin Sekolah/Madrasah</button></form>@else<p>Anda tidak memiliki akses pengelolaan.</p>@endif</div><div class="sk-panel"><h3>Import Banyak File SK</h3>@if(auth()->user()?->can('sk-yayasan.manage'))<form wire:submit="importBatch" class="sk-actions"><input type="number" wire:model="tahunSk" required><select wire:model="skTemplateId" required><option value="">Pilih template</option>@foreach($templates as $template)<option value="{{ $template->id }}">{{ $template->name }}</option>@endforeach</select><select wire:model="schoolId"><option value="">Semua sekolah</option>@foreach($schools as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select><input type="file" wire:model="files" multiple accept=".pdf,.jpg,.jpeg,.png"><button class="sk-btn" type="submit">Import &amp; Cocokkan Otomatis</button></form>@endif</div></section>
-<div class="sk-panel"><h3>Riwayat Upload Dokumen</h3><div style="overflow:auto"><table class="sk-table"><thead><tr><th>User</th><th>Sekolah</th><th>Tahun</th><th>Template</th><th>Sumber</th><th>File</th></tr></thead><tbody>@forelse($documents as $doc)<tr><td>{{ $doc->user?->name }}</td><td>{{ $doc->user?->employee?->school?->name ?? $doc->user?->memberships?->first()?->school?->name }}</td><td>{{ $doc->tahun_sk }}</td><td>{{ $doc->template?->name }}</td><td>{{ $doc->source_type }}</td><td>{{ $doc->original_filename }}</td></tr>@empty<tr><td colspan="6">Belum ada dokumen.</td></tr>@endforelse</tbody></table></div></div>
+@php($skCanManage = (bool) (auth()->user()?->isAdminInduk() || auth()->user()?->can('sk-yayasan.manage')))
+<div class="skx">
+    @include('filament.foundation-sk.shell', ['current' => 'dashboard'])
+
+    <div class="skx-hero">
+        <h1>SK Yayasan</h1>
+        <p>Alur kerja: siapkan <strong>Template</strong>, atur <strong>Nomor SK</strong>, <strong>Generate</strong> PDF, lalu bagikan lewat <strong>Dokumen SK</strong>. Untuk SK yang sudah jadi (scan/PDF dari luar), gunakan upload di bawah.</p>
+    </div>
+
+    @if(session('success'))<div class="skx-note ok">{{ session('success') }}</div>@endif
+
+    <section class="skx-grid cols-4">
+        <div class="skx-card skx-stat"><div class="skx-card-body"><span>Template SK</span><strong>{{ number_format($totalTemplates) }}</strong></div></div>
+        <div class="skx-card skx-stat"><div class="skx-card-body"><span>Total dokumen SK</span><strong>{{ number_format($totalDocuments) }}</strong></div></div>
+        <div class="skx-card skx-stat"><div class="skx-card-body"><span>Dokumen tahun {{ now()->year }}</span><strong>{{ number_format($currentYearDocuments) }}</strong></div></div>
+        <div class="skx-card skx-stat"><div class="skx-card-body"><span>Penerima SK</span><strong>{{ number_format($connectedUsers) }}</strong></div></div>
+    </section>
+
+    @if($skCanManage)
+        <section class="skx-grid cols-2">
+            <div class="skx-card">
+                <div class="skx-card-head"><h3>Upload SK untuk satu admin sekolah</h3><p>Untuk file SK yang sudah jadi (PDF/JPG/PNG, maks. 10 MB).</p></div>
+                <form wire:submit="uploadToSchoolAdmin" class="skx-card-body" style="display:grid;gap:.85rem">
+                    <div class="skx-field"><label>Admin sekolah/madrasah</label><select wire:model="uploadAdminId" required><option value="">Pilih admin</option>@foreach($adminRecipients as $id => $name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select>@error('uploadAdminId')<p class="skx-error">{{ $message }}</p>@enderror</div>
+                    <div class="skx-grid cols-2">
+                        <div class="skx-field"><label>Tahun SK</label><input type="number" wire:model="tahunSk" required>@error('tahunSk')<p class="skx-error">{{ $message }}</p>@enderror</div>
+                        <div class="skx-field"><label>Template (opsional)</label><select wire:model="skTemplateId"><option value="">Tanpa template</option>@foreach($templates as $template)<option value="{{ $template->id }}">{{ $template->name }}</option>@endforeach</select></div>
+                    </div>
+                    <div class="skx-field"><label>File SK</label><input type="file" wire:model="uploadFile" accept=".pdf,.jpg,.jpeg,.png" required>@error('uploadFile')<p class="skx-error">{{ $message }}</p>@enderror</div>
+                    <div class="skx-actions" style="justify-content:flex-end"><x-filament::button type="submit" wire:loading.attr="disabled" wire:target="uploadFile,uploadToSchoolAdmin">Kirim SK</x-filament::button></div>
+                </form>
+            </div>
+
+            <div class="skx-card">
+                <div class="skx-card-head"><h3>Import banyak file SK</h3><p>Nama file dicocokkan otomatis ke guru lewat NIS, NUPTK, NIP, atau nama.</p></div>
+                <form wire:submit="importBatch" class="skx-card-body" style="display:grid;gap:.85rem">
+                    <div class="skx-grid cols-2">
+                        <div class="skx-field"><label>Tahun SK</label><input type="number" wire:model="tahunSk" required></div>
+                        <div class="skx-field"><label>Template</label><select wire:model="skTemplateId" required><option value="">Pilih template</option>@foreach($templates as $template)<option value="{{ $template->id }}">{{ $template->name }}</option>@endforeach</select>@error('skTemplateId')<p class="skx-error">{{ $message }}</p>@enderror</div>
+                    </div>
+                    <div class="skx-field"><label>Batasi ke sekolah (opsional)</label><select wire:model="schoolId"><option value="">Semua sekolah</option>@foreach($schools as $id => $name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></div>
+                    <div class="skx-field"><label>File SK (boleh banyak)</label><input type="file" wire:model="files" multiple accept=".pdf,.jpg,.jpeg,.png">@error('files')<p class="skx-error">{{ $message }}</p>@enderror @error('files.*')<p class="skx-error">{{ $message }}</p>@enderror</div>
+                    <div class="skx-actions" style="justify-content:flex-end"><x-filament::button type="submit" wire:loading.attr="disabled" wire:target="files,importBatch">Import &amp; Cocokkan</x-filament::button></div>
+                </form>
+            </div>
+        </section>
+
+        @if($result !== [])
+            <section class="skx-card">
+                <div class="skx-card-head"><h3>Hasil import terakhir</h3><p>{{ $result['total_files'] }} file diproses: {{ $result['matched_count'] }} baru, {{ $result['updated_count'] }} diperbarui.</p></div>
+                @foreach(['unmatched_files' => 'Tidak ditemukan pasangannya', 'ambiguous_files' => 'Cocok ke lebih dari satu orang', 'error_files' => 'Gagal disimpan'] as $key => $label)
+                    @if(! empty($result[$key]))<div class="skx-card-body"><div class="skx-note warn"><strong>{{ $label }} ({{ count($result[$key]) }}):</strong> {{ implode(', ', $result[$key]) }}</div></div>@endif
+                @endforeach
+            </section>
+        @endif
+    @endif
+
+    <section class="skx-card">
+        <div class="skx-card-head"><h3>Dokumen terbaru</h3><p>10 dokumen terakhir. <a class="skx-link" href="{{ \App\Filament\Resources\FoundationSkDocuments\FoundationSkDocumentResource::getUrl('index', panel: 'admin', isAbsolute: false) }}">Lihat semua dokumen</a></p></div>
+        <div class="skx-table-wrap"><table class="skx-table">
+            <thead><tr><th>Penerima</th><th>Sekolah</th><th>Tahun</th><th>Template</th><th>Sumber</th><th>Aksi</th></tr></thead>
+            <tbody>
+            @forelse($documents as $doc)
+                <tr><td>{{ $doc->user?->name ?? '-' }}</td><td>{{ $doc->user?->employee?->school?->name ?? $doc->user?->memberships?->first()?->school?->name ?? '-' }}</td><td>{{ $doc->tahun_sk }}</td><td>{{ $doc->template?->name ?? '-' }}</td><td>{{ ['generated' => 'Generate', 'single' => 'Upload', 'batch' => 'Import'][$doc->source_type] ?? $doc->source_type }}</td><td><a class="skx-link" href="{{ route('foundation-sk.documents.download', $doc) }}" target="_blank">Unduh</a></td></tr>
+            @empty
+                <tr><td colspan="6"><div class="skx-empty">Belum ada dokumen SK.</div></td></tr>
+            @endforelse
+            </tbody>
+        </table></div>
+    </section>
 </div>

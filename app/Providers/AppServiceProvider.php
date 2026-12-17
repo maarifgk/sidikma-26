@@ -64,12 +64,8 @@ use App\Models\FoundationSkTemplate;
 use App\Models\FoundationSkNumberSetting;
 use App\Policies\FoundationSkTemplatePolicy;
 use App\Policies\FoundationSkNumberSettingPolicy;
-use App\Contracts\FoundationSkPdfWriter;
-use App\Contracts\FoundationSkDocumentWriter;
 use App\Contracts\PaymentGatewayInterface;
 use App\Services\Payments\LocalPaymentGateway;
-use App\Services\FoundationSkPdfWriterImplementation;
-use App\Services\FoundationSkDocumentWriterImplementation;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -78,8 +74,6 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        $this->app->bind(FoundationSkPdfWriter::class, FoundationSkPdfWriterImplementation::class);
-        $this->app->bind(FoundationSkDocumentWriter::class, FoundationSkDocumentWriterImplementation::class);
         $this->app->bind(PaymentGatewayInterface::class, LocalPaymentGateway::class);
         $this->app->bind(FilamentResetPassword::class, SidikmaResetPassword::class);
     }

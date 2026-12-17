@@ -2,8 +2,8 @@
 
 namespace Tests\Feature\FoundationSk;
 
-use App\Models\{Employee, FoundationSkNumberSetting, FoundationSkTemplate, User};
-use App\Services\{FoundationSkNumberService, FoundationSkPdfService};
+use App\Models\{Employee, FoundationSkTemplate, User};
+use App\Services\FoundationSkPdfService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -47,18 +47,30 @@ class FoundationSkPdfServiceTest extends TestCase
     {
         foreach ([['A4', 'portrait'], ['F4', 'landscape'], ['Legal', 'portrait']] as [$size, $orientation]) {
             $html = app(FoundationSkPdfService::class)->renderHtml($this->template(['paper_size' => $size, 'orientation' => $orientation]));
-            $this->assertStringContainsString("@page{size:{$size} {$orientation}}", $html);
+            $this->assertStringContainsString("@page{size:".strtoupper($size)." {$orientation};margin:0}", $html);
         }
     }
 
-    public function test_generate_uses_number_service_and_advances_counter_after_success(): void
+    public function test_generated_html_matches_preview_layout_and_fills_placeholders(): void
     {
-        $template = $this->template(['builder_data' => null]);
-        $user = User::factory()->create();
-        FoundationSkNumberSetting::create(['periode' => '2026/2027', 'nomor_pattern' => 'SK/{{nomor_urut}}/{{tahun}}', 'nomor_awal' => 1, 'nomor_berikutnya' => 1, 'digit_nomor' => 4, 'is_active' => true]);
-        $pdf = app(FoundationSkPdfService::class)->generateOne($template, $user, '2026/2027', app(FoundationSkNumberService::class));
+        $user = User::factory()->create(['name' => 'Siti Guru']);
+        // Tanpa disimpan: menghindari kunci SQLite antar-koneksi pada lingkungan test ini.
+        $employee = new Employee(['name' => 'Siti Guru', 'birth_place' => 'Wonosari', 'birth_date' => '1990-05-17']);
+        $employee->setRelation('currentAssignment', null)->setRelation('school', null);
+        $user->setRelation('employee', $employee);
+        $template = $this->template(['builder_data' => [
+            'header' => ['top_text' => 'KOP'], 'decision' => ['title' => 'SK', 'number' => 'Nomor : {{nomor_sk}}', 'opening' => ''],
+            'sections' => ['menetapkan' => "Pertama : Guru tersebut di bawah ini :\n1. Nama : {{nama_lengkap}}\n2. TTL : {{tempat_lahir}}, {{tgl_lahir}}; Kedua : berlaku"],
+            'signature' => ['nama' => 'Ketua Uji', 'tanggal_penetapan' => '{{tanggal_penetapan}}'],
+            'copies' => ['title' => 'Tembusan', 'items' => "Kepala {{nama_lengkap}}"],
+        ]]);
 
-        $this->assertStringStartsWith('%PDF-', $pdf);
-        $this->assertSame(2, FoundationSkNumberSetting::first()->nomor_berikutnya);
+        $html = app(FoundationSkPdfService::class)->renderHtml($template, $user, ['nomor_sk' => '0007/SK', 'tanggal_penetapan' => '01-07-2026']);
+
+        foreach (['Nomor : 0007/SK', 'Siti Guru', 'Wonosari', '17-05-1990', 'class="signature"', 'Ketua Uji', '01-07-2026', 'class="copies"', 'Kepala Siti Guru'] as $expected) {
+            $this->assertStringContainsString($expected, $html);
+        }
+        $this->assertStringNotContainsString('{{', $html);
+        $this->assertStringStartsWith('%PDF-', app(FoundationSkPdfService::class)->pdf($template, $user, ['nomor_sk' => '0007/SK']));
     }
 }

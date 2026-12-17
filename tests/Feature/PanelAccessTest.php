@@ -39,7 +39,7 @@ class PanelAccessTest extends TestCase
             ->assertSee('Utama')
             ->assertSee('Layanan')
             ->assertSee('Pengaturan')
-            ->assertSee('Dashboard SK Yayasan');
+            ->assertSee('Generate SK')->assertSee('Dokumen SK');
         $this->get('/app')->assertRedirect('/admin');
     }
 

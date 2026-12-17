@@ -99,8 +99,6 @@ Route::get('/decree-proposals/{proposal}/documents/{document}', DecreeProposalDo
     ->middleware('auth')
     ->name('decree-proposals.documents.view');
 Route::get('/foundation-sk/templates/{template}/preview', [FoundationSkTemplateController::class, 'preview'])->middleware('auth')->name('foundation-sk.templates.preview');
-Route::post('/foundation-sk/templates/{template}/generate', [FoundationSkTemplateController::class, 'generate'])->middleware('auth')->name('foundation-sk.templates.generate');
-Route::post('/foundation-sk/templates/{template}/batch', [FoundationSkTemplateController::class, 'batch'])->middleware('auth')->name('foundation-sk.templates.batch');
 Route::get('/foundation-sk/template-assets/{path}', function (string $path) {
     $disk = Storage::disk('public');
     abort_unless($disk->exists($path), 404);

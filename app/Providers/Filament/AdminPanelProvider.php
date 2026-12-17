@@ -362,7 +362,7 @@ class AdminPanelProvider extends PanelProvider
                         ),
                     ),
                 NavigationItem::make('Invoice')
-                    ->group('INFORMATION')
+                    ->group('PAYMENT')
                     ->icon('heroicon-o-document-currency-dollar')
                     ->sort(1)
                     ->url(fn (): string => InvoiceSchoolResource::getUrl(panel: 'admin', isAbsolute: false))

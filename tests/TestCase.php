@@ -19,8 +19,18 @@ abstract class TestCase extends BaseTestCase
         $connectionConfig = (array) $effectiveConnection->getConfig();
         $database = $effectiveConnection->getDatabaseName();
 
+        $normalizedDatabase = str_replace('\\', '/', (string) $database);
+        $approvedTestingSqlite = [
+            ':memory:',
+            'database/testing.sqlite',
+            'database/testing-step9a.sqlite',
+            'database/testing-usulan-sk-v9.sqlite',
+            'database/testing-controlled.sqlite',
+            'storage/testing/employee-ui.sqlite',
+            str_replace('\\', '/', storage_path('testing/employee-ui.sqlite')),
+        ];
         $databaseIsTestingSqlite = $connection === 'sqlite'
-            && in_array($database, [':memory:', 'database/testing.sqlite', 'database/testing-step9a.sqlite', 'database/testing-usulan-sk-v9.sqlite', 'database/testing-controlled.sqlite'], true);
+            && in_array($normalizedDatabase, $approvedTestingSqlite, true);
 
         $databaseIsDisposableMysql = $effectiveConnection->getDriverName() === 'mysql'
             && $connection === 'mysql'

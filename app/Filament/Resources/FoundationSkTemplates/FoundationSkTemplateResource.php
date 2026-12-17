@@ -178,7 +178,7 @@ class FoundationSkTemplateResource extends Resource
             ->recordActions([
                 ActionGroup::make([
                     Action::make('preview')->label('Preview')->icon('heroicon-o-eye')->url(fn (FoundationSkTemplate $record): string => route('foundation-sk.templates.preview', ['template' => $record->getKey()]))->openUrlInNewTab(),
-                    Action::make('generate')->label('Generate PDF')->icon('heroicon-o-document-arrow-down')->visible(fn (): bool => static::canCreate())->modalHeading('Generate PDF SK')->modalContent(fn (FoundationSkTemplate $record) => view('filament.foundation-sk.generate-template', ['template' => $record]))->modalSubmitAction(false),
+                    Action::make('generate')->label('Generate SK')->icon('heroicon-o-document-arrow-down')->visible(fn (FoundationSkTemplate $record): bool => static::canCreate() && $record->is_active && \App\Filament\Admin\Pages\FoundationSkGenerate::canAccess())->url(fn (FoundationSkTemplate $record): string => \App\Filament\Admin\Pages\FoundationSkGenerate::getUrl(['template' => $record->getKey()], panel: 'admin', isAbsolute: false)),
                     Action::make('duplicate')
                         ->label('Duplikat')
                         ->icon('heroicon-o-document-duplicate')

@@ -67,4 +67,35 @@
             </div>
         </aside>
     </div>
+    @if (config('turnstile.enabled') && filled(config('turnstile.site_key')))
+        <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+        <script>
+            window.addEventListener('load', function () {
+                const renderTurnstile = () => {
+                const form = document.querySelector('#form');
+                if (!form || form.querySelector('.cf-turnstile')) return;
+                if (!window.turnstile) { window.setTimeout(renderTurnstile, 100); return; }
+                const wrapper = document.createElement('div');
+                wrapper.className = 'cf-turnstile';
+                wrapper.dataset.sitekey = @json(config('turnstile.site_key'));
+                wrapper.dataset.theme = 'light';
+                const host = document.querySelector('.sidikma-auth__form-wrap') || form.parentElement;
+                host?.prepend(wrapper);
+                const wireRoot = form.closest('[wire\\:id]');
+                const component = wireRoot && window.Livewire?.find(wireRoot.getAttribute('wire:id'));
+                window.turnstile.render(wrapper, {
+                    sitekey: wrapper.dataset.sitekey,
+                    action: 'login',
+                    callback: token => {
+                        component?.set('data.turnstile_token', token);
+                    },
+                    'expired-callback': () => {
+                        component?.set('data.turnstile_token', null);
+                    },
+                });
+                };
+                renderTurnstile();
+            });
+        </script>
+    @endif
 </x-filament-panels::layout.base>

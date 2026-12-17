@@ -6,11 +6,17 @@ use App\Models\MidtransTransaction;
 use App\Models\PaymentInvoice;
 use App\Models\PaymentTransaction;
 use App\Models\User;
+use App\Services\Payments\ManualPaymentSettlementService;
 use App\Services\Payments\MidtransPaymentService;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
@@ -21,6 +27,37 @@ use Throwable;
 
 class BillingsTable
 {
+    public static function manualSettlementAction(): Action
+    {
+        return Action::make('manualSettlement')
+            ->label('Konfirmasi Pelunasan')
+            ->icon('heroicon-o-check-badge')
+            ->color('warning')
+            ->visible(fn (PaymentInvoice $record): bool => Filament::getCurrentPanel()?->getId() === 'admin'
+                && $record->status === PaymentInvoice::STATUS_UNPAID
+                && (auth()->user()?->isAdminInduk() ?? false))
+            ->schema([
+                TextInput::make('amount')->label('Nominal pembayaran')->numeric()->minValue(0.01)->required(),
+                DatePicker::make('payment_date')->label('Tanggal pembayaran')->default(today())->maxDate(today())->required(),
+                Select::make('payment_method')->label('Metode pembayaran terverifikasi')->options([
+                    PaymentInvoice::METHOD_CASH => 'Tunai',
+                    PaymentInvoice::METHOD_TRANSFER => 'Transfer Bank',
+                    PaymentInvoice::METHOD_QRIS => 'QRIS',
+                ])->required(),
+                TextInput::make('reference')->label('Nomor referensi transaksi')->maxLength(100)->required(),
+                FileUpload::make('receipt_path')->label('Bukti pembayaran')->disk('documents')->directory('manual-payment-confirmations')->acceptedFileTypes(['application/pdf', 'image/jpeg', 'image/png'])->maxSize(10240)->required(),
+                Textarea::make('note')->label('Keterangan/verifikasi')->maxLength(2000)->required(),
+            ])
+            ->modalHeading('Konfirmasi Pelunasan Manual')
+            ->modalDescription('Gunakan hanya setelah bukti pembayaran diverifikasi. Ini tidak membuka metode pembayaran baru di checkout sekolah.')
+            ->requiresConfirmation()
+            ->modalSubmitActionLabel('Simpan Konfirmasi')
+            ->action(function (PaymentInvoice $record, array $data): void {
+                app(ManualPaymentSettlementService::class)->confirm($record, auth()->user(), $data);
+                Notification::make()->title('Pelunasan manual dicatat')->success()->send();
+            });
+    }
+
     public static function payAction(): Action
     {
         return Action::make('pay')
@@ -99,6 +136,7 @@ class BillingsTable
             ])
             ->recordActions($withActions ? [
                 self::payAction(),
+                self::manualSettlementAction(),
                 EditAction::make()
                     ->label('Edit')
                     ->color('success')

@@ -4,12 +4,14 @@ namespace App\Filament\Auth\Pages;
 
 use App\Models\User;
 use App\Services\SchoolAdminMembershipService;
+use App\Services\Security\TurnstileVerifier;
 use Filament\Actions\Action;
 use Filament\Auth\Http\Responses\Contracts\LoginResponse;
 use Filament\Auth\Pages\Login;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Component;
+use Filament\Schemas\Schema;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\HtmlString;
@@ -25,6 +27,15 @@ class IntegratedLogin extends Login
 
     public function authenticate(): ?LoginResponse
     {
+        if (config('turnstile.enabled') && ! app(TurnstileVerifier::class)->verify(
+            data_get($this->data, 'turnstile_token'),
+            request()->ip(),
+        )) {
+            throw ValidationException::withMessages([
+                'data.turnstile_token' => 'Verifikasi keamanan kedaluwarsa atau tidak valid. Silakan coba lagi.',
+            ]);
+        }
+
         // Use the stored email for the guard as PostgreSQL compares email case-sensitively.
         $email = strtolower(trim((string) data_get($this->data, 'email')));
         $this->storedEmailForAuthentication = User::query()
@@ -109,6 +120,21 @@ class IntegratedLogin extends Login
     {
         // Logo ditampilkan satu kali oleh layout SIDIKMA khusus.
         return false;
+    }
+
+    public function form(Schema $schema): Schema
+    {
+        $components = [
+            $this->getEmailFormComponent(),
+            $this->getPasswordFormComponent(),
+            $this->getRememberFormComponent(),
+        ];
+
+        if (config('turnstile.enabled')) {
+            $components[] = TextInput::make('turnstile_token')->hidden()->dehydrated();
+        }
+
+        return $schema->components($components);
     }
 
     public function getTitle(): string|Htmlable

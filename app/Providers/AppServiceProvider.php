@@ -64,12 +64,8 @@ use App\Models\FoundationSkTemplate;
 use App\Models\FoundationSkNumberSetting;
 use App\Policies\FoundationSkTemplatePolicy;
 use App\Policies\FoundationSkNumberSettingPolicy;
-use App\Contracts\FoundationSkPdfWriter;
-use App\Contracts\FoundationSkDocumentWriter;
 use App\Contracts\PaymentGatewayInterface;
 use App\Services\Payments\LocalPaymentGateway;
-use App\Services\FoundationSkPdfWriterImplementation;
-use App\Services\FoundationSkDocumentWriterImplementation;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -78,6 +74,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+<<<<<<< HEAD
         $this->app->bind(FoundationSkPdfWriter::class, FoundationSkPdfWriterImplementation::class);
         $this->app->bind(FoundationSkDocumentWriter::class, FoundationSkDocumentWriterImplementation::class);
         // REC-14 / RCA-014 / DEF-PAY-QRIS-001: the local gateway is a test-only
@@ -85,6 +82,9 @@ class AppServiceProvider extends ServiceProvider
         if ($this->app->environment(['local', 'testing'])) {
             $this->app->bind(PaymentGatewayInterface::class, LocalPaymentGateway::class);
         }
+=======
+        $this->app->bind(PaymentGatewayInterface::class, LocalPaymentGateway::class);
+>>>>>>> 3b9d658
         $this->app->bind(FilamentResetPassword::class, SidikmaResetPassword::class);
     }
 

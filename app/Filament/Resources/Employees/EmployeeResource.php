@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Employees;
 
+use App\Filament\RelationManagers\ApprovalRequestsRelationManager;
 use App\Filament\Resources\Employees\Pages\CreateEmployee;
 use App\Filament\Resources\Employees\Pages\EditEmployee;
 use App\Filament\Resources\Employees\Pages\ListEmployees;
@@ -64,6 +65,11 @@ class EmployeeResource extends Resource
             'view' => ViewEmployee::route('/{record}'),
             'edit' => EditEmployee::route('/{record}/edit'),
         ];
+    }
+
+    public static function getRelations(): array
+    {
+        return [ApprovalRequestsRelationManager::class];
     }
 
     public static function getRecordRouteBindingEloquentQuery(): Builder

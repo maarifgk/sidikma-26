@@ -2,15 +2,24 @@
 
 Modul ini mengelola template, nomor, upload/import, generate PDF, dan dokumen SK Yayasan.
 
-## Menu dan hak akses
+## Alur kerja
 
-Menu berada di grup **SK Yayasan**: Dashboard, Dokumen SK, Template SK, dan Pengaturan Nomor SK.
+Menu **SK Yayasan** mengikuti urutan kerja: **Ringkasan → Template SK → Nomor SK → Generate SK → Dokumen SK**.
 
-- `sk-yayasan.view`: melihat dashboard, template, dan dokumen sesuai scope.
-- `sk-yayasan.manage`: upload, import, generate, dan mengelola template.
-- Admin-induk memiliki scope seluruh sekolah.
-- Admin-sekolah-madrasah dibatasi `accessibleSchoolIds()`.
-- Guru/pegawai hanya dapat mengakses dokumen miliknya melalui policy.
+1. **Template SK**: desain kop, isi, tanda tangan, dan tembusan. Preview memakai tampilan yang sama dengan PDF hasil generate.
+2. **Nomor SK**: buat periode, pola nomor, dan rentang nomor. Sasaran nomor bisa dibatasi per sekolah atau per guru.
+3. **Generate SK**: pilih periode, template, dan sekolah/guru. Nomor, PDF, dan dokumen disimpan dalam satu transaksi; jika gagal, nomor tidak terpakai. Guru yang sudah punya SK pada template dan tahun yang sama dilewati kecuali opsi "Buat ulang" dinyalakan.
+4. **Dokumen SK**: daftar seluruh dokumen (hasil generate, upload, atau import) dan unduhan.
+
+Seluruh generate melewati satu service: `App\Services\FoundationSkGenerationService`.
+
+## Hak akses
+
+- `sk-yayasan.view`: melihat ringkasan, template, dan dokumen sesuai scope.
+- `sk-yayasan.manage`: upload, import, dan mengelola template.
+- **Generate SK dan Nomor SK hanya untuk admin-induk** yang memiliki `sk-yayasan.manage`.
+- Admin-sekolah-madrasah dibatasi `accessibleSchoolIds()` untuk melihat dokumen.
+- Guru/pegawai dapat mengunduh dokumen **miliknya sendiri** lewat route unduh terotorisasi (`FoundationSkDocumentPolicy::view`).
 
 ## Instalasi
 
@@ -23,7 +32,7 @@ Seeder bersifat idempotent. Disk `documents` menggunakan private storage (`stora
 
 ## Operasional
 
-Template dikelola melalui Template SK. Pengaturan nomor dibuat per periode. Upload satu file dan import batch tersedia pada Dashboard/Dokumen SK. Generate PDF dapat diunduh langsung atau disimpan sebagai dokumen generated; batch dapat diunduh sebagai ZIP.
+Upload satu file dan import batch (pencocokan nama file ke guru) tersedia di **Ringkasan**. Hasil generate dapat diunduh per dokumen dari halaman Generate atau Dokumen SK.
 
 ## Troubleshooting
 

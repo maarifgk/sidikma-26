@@ -151,7 +151,10 @@ class FoundationSkBatchService
         if ($batch->drafts()->where('status', FoundationSkDraft::STATUS_GENERATED)->exists()) {
             throw new \RuntimeException('Batch yang sudah memiliki SK hasil generate tidak dapat dihapus.');
         }
-        $batch->delete();
+        DB::transaction(function () use ($batch): void {
+            $batch->drafts()->delete();
+            $batch->delete();
+        });
     }
 
     /** Nilai yang dikirim ke renderer PDF untuk satu draft (dipakai preview dan generate). */

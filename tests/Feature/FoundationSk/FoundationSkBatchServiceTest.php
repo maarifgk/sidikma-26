@@ -216,4 +216,20 @@ class FoundationSkBatchServiceTest extends TestCase
         $this->assertInstanceOf(FoundationSkDraft::class, $batch->drafts()->first());
         $this->assertInstanceOf(FoundationSkBatch::class, $batch);
     }
+
+    public function test_deleting_a_batch_removes_its_drafts_but_not_after_pdf_exists(): void
+    {
+        $this->teachers(2, 'Januari');
+        $template = $this->template();
+        $batch = $this->service->createBatch($this->batchData($template), $this->admin);
+
+        $this->service->deleteBatch($batch, $this->admin);
+        $this->assertDatabaseCount('foundation_sk_batches', 0);
+        $this->assertDatabaseCount('foundation_sk_drafts', 0);
+
+        $kept = $this->service->createBatch($this->batchData($template, ['name' => 'Lain']), $this->admin);
+        $this->service->generate($kept, $this->admin);
+        $this->expectException(\RuntimeException::class);
+        $this->service->deleteBatch($kept, $this->admin);
+    }
 }

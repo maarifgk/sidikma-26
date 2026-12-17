@@ -202,4 +202,29 @@ class FoundationSkPdfServiceTest extends TestCase
         $fallback = app(FoundationSkPdfService::class)->renderHtml($template, $user, []);
         $this->assertStringContainsString('mulai 1 Juli 2024 sampai 30 Juni 2025', $fallback);
     }
+
+    public function test_induk_instansi_follows_school_type(): void
+    {
+        $cases = ['MI' => 'Kantor Kementerian Agama', 'MTs' => 'Kantor Kementerian Agama', 'SMP' => 'Dinas Pendidikan', 'SD' => 'Dinas Pendidikan'];
+        foreach ($cases as $level => $expected) {
+            $school = new \App\Models\School(['name' => $level.' Contoh', 'school_level' => $level]);
+            $employee = new Employee(['name' => 'Budi']);
+            $employee->setRelation('currentAssignment', null)->setRelation('school', $school);
+            $user = new User(['name' => 'Budi']);
+            $user->setRelation('employee', $employee);
+            $template = new FoundationSkTemplate();
+            $template->forceFill(['name' => 'T', 'paper_size' => 'A4', 'orientation' => 'portrait', 'builder_data' => ['copies' => ['items' => 'Kepala <<Induk Instansi>> Kab. Gunungkidul']]])->syncOriginal();
+            $this->assertStringContainsString('Kepala '.$expected.' Kab.', app(FoundationSkPdfService::class)->renderHtml($template, $user, []), $level);
+        }
+
+        // level kosong: ditebak dari nama sekolah
+        $school = new \App\Models\School(['name' => 'SMP Ma\'arif 1 Wonosari']);
+        $employee = new Employee(['name' => 'Budi']);
+        $employee->setRelation('currentAssignment', null)->setRelation('school', $school);
+        $user = new User(['name' => 'Budi']);
+        $user->setRelation('employee', $employee);
+        $template = new FoundationSkTemplate();
+        $template->forceFill(['name' => 'T', 'paper_size' => 'A4', 'orientation' => 'portrait', 'builder_data' => ['copies' => ['items' => 'Kepala <<Induk Instansi>> Kab. X']]])->syncOriginal();
+        $this->assertStringContainsString('Kepala Dinas Pendidikan Kab.', app(FoundationSkPdfService::class)->renderHtml($template, $user, []));
+    }
 }

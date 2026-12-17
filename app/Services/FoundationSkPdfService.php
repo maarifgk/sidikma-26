@@ -108,19 +108,26 @@ class FoundationSkPdfService
             'tanggal_cetak' => $long(now()), 'waktu_cetak' => now()->format('d-m-Y H:i'),
             'bulan' => now()->locale('id')->translatedFormat('F'),
             'tahun_pelajaran' => $values['tahun_pelajaran'] ?? FoundationSkBatchService::schoolYear(now()),
-            'induk_instansi' => $this->parentInstitution($school?->school_level),
+            'induk_instansi' => $this->parentInstitution($school?->school_level, $school?->name),
             'nomor_urut' => $values['nomor_urut'] ?? '0001', 'nomor_teks' => $values['nomor_teks'] ?? '',
         ], $values);
     }
 
-    /** Induk instansi sekolah: madrasah -> Kemenag, sekolah umum -> Dinas Pendidikan. */
-    private function parentInstitution(?string $level): string
+    /** Induk instansi: MI/MTs/MA/RA (madrasah) -> Kantor Kementerian Agama; SD/SMP/SMA/SMK/TK -> Dinas Pendidikan. */
+    private function parentInstitution(?string $level, ?string $schoolName = null): string
     {
-        $level = strtolower(trim((string) $level));
-        if ($level === '') return '-';
-        if (preg_match('/^(ra|mi|mts|ma|mak)\b/', $level) === 1) return 'Kantor Kementerian Agama';
+        $pattern = '/(?<![a-z])(ra|bustanul|mi|mts|ma|mak|madrasah|raudlatul|raudhatul)(?![a-z])/i';
+        $general = '/(?<![a-z])(tk|sd|sdit|smp|smpit|sma|smk|paud|kb)(?![a-z])/i';
 
-        return 'Dinas Pendidikan, Pemuda dan Olahraga';
+        foreach ([$level, $schoolName] as $text) {
+            // Untuk nama sekolah cukup kata pertamanya (jenjang), agar "SMP Ma'arif" tidak terbaca "MA".
+            $text = $text === $schoolName ? (string) strtok(trim((string) $text), ' ') : trim((string) $text);
+            if ($text === '') continue;
+            if (preg_match($pattern, $text) === 1) return 'Kantor Kementerian Agama';
+            if (preg_match($general, $text) === 1) return 'Dinas Pendidikan';
+        }
+
+        return '-';
     }
 
     /** Alias penanda gaya lama <<...>> (kunci dinormalisasi: huruf kecil, tanpa spasi/simbol) ke kunci peta. */

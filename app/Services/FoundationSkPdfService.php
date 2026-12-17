@@ -21,6 +21,7 @@ class FoundationSkPdfService
         // Satu sumber tampilan: view yang sama dipakai preview template dan PDF hasil generate.
         return view('foundation-sk.pdf', [
             'template' => $template,
+            'signatureOverride' => (array) ($values['signature_override'] ?? []),
             'fill' => fn (string $text): string => $this->fillPlaceholders($text, $map),
         ])->render();
     }

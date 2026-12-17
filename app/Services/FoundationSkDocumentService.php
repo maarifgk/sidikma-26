@@ -17,7 +17,7 @@ class FoundationSkDocumentService
   *
   * @return array{0: FoundationSkDocument, 1: ?string, 2: string} dokumen, path file lama, path file baru
   */
- public function storeContents(User $user, int $year, ?int $templateId, string $contents, User $actor, string $originalName, string $source = 'generated', ?string $matchedBy = 'generated', string $directory = 'sk_yayasan/generated'): array
+ public function storeContents(User $user, int $year, ?int $templateId, string $contents, User $actor, string $originalName, string $source = 'generated', ?string $matchedBy = 'generated', string $directory = 'sk_yayasan/generated', ?string $nomorSk = null): array
  {
   $key = ['user_id' => $user->id, 'tahun_sk' => $year, 'sk_template_id' => $templateId];
   $doc = FoundationSkDocument::query()->where($key)->lockForUpdate()->first();
@@ -25,7 +25,7 @@ class FoundationSkDocumentService
   $name = Str::slug($user->name).'-'.$year.'-'.Str::random(12).'.pdf';
   $path = "{$directory}/{$year}/{$name}";
   if (! Storage::disk(self::DISK)->put($path, $contents)) throw new \RuntimeException('Dokumen gagal disimpan.');
-  $data = $key + ['original_filename' => $originalName, 'stored_filename' => $name, 'file_path' => $path, 'mime_type' => 'application/pdf', 'file_size' => strlen($contents), 'source_type' => $source, 'matched_by' => $matchedBy, 'uploaded_by' => $actor->id];
+  $data = $key + ['original_filename' => $originalName, 'stored_filename' => $name, 'file_path' => $path, 'mime_type' => 'application/pdf', 'file_size' => strlen($contents), 'source_type' => $source, 'matched_by' => $matchedBy, 'uploaded_by' => $actor->id, 'nomor_sk' => $nomorSk];
   try {
    if ($doc) { $doc->update($data); $doc = $doc->fresh(); } else { $doc = FoundationSkDocument::create($data); }
   } catch (\Throwable $e) {

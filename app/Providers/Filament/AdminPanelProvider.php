@@ -99,11 +99,6 @@ class AdminPanelProvider extends PanelProvider
             )
             ->renderHook(
                 PanelsRenderHook::PAGE_START,
-                fn () => view('filament.foundation-sk.shell', ['current' => 'number']),
-                scopes: [\App\Filament\Resources\FoundationSkNumberSettings\Pages\ListFoundationSkNumberSettings::class],
-            )
-            ->renderHook(
-                PanelsRenderHook::PAGE_START,
                 fn () => view('filament.foundation-sk.shell', ['current' => 'documents']),
                 scopes: [\App\Filament\Resources\FoundationSkDocuments\Pages\ListFoundationSkDocuments::class],
             )
@@ -151,10 +146,6 @@ class AdminPanelProvider extends PanelProvider
                             ->url(fn (): string => FoundationSkTemplateResource::getUrl('index', panel: 'admin', isAbsolute: false))
                             ->isActiveWhen(fn (): bool => request()->routeIs('filament.admin.resources.foundation-sk-templates.*'))
                             ->visible(fn (): bool => auth()->user()?->isAdminInduk() || (auth()->user()?->can('sk-yayasan.view') ?? false)),
-                        NavigationItem::make('Nomor SK')
-                            ->url(fn (): string => \App\Filament\Resources\FoundationSkNumberSettings\FoundationSkNumberSettingResource::getUrl('index', panel: 'admin', isAbsolute: false))
-                            ->isActiveWhen(fn (): bool => request()->routeIs('filament.admin.resources.foundation-sk-number-settings.*'))
-                            ->visible(fn (): bool => auth()->user()?->isAdminInduk() && auth()->user()->can('sk-yayasan.manage')),
                         NavigationItem::make('Generate SK')
                             ->url(fn (): string => FoundationSkGenerate::getUrl(panel: 'admin', isAbsolute: false))
                             ->isActiveWhen(fn (): bool => request()->routeIs('filament.admin.pages.foundation-sk-generate'))

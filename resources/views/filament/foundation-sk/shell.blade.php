@@ -5,9 +5,8 @@
     $skSteps = array_values(array_filter([
         ['key' => 'dashboard', 'label' => 'Ringkasan', 'hint' => 'Statistik & upload', 'url' => \App\Filament\Admin\Pages\FoundationSkDashboard::getUrl(panel: 'admin', isAbsolute: false), 'show' => true],
         ['key' => 'template', 'label' => 'Template', 'hint' => 'Langkah 1 · Desain SK', 'url' => \App\Filament\Resources\FoundationSkTemplates\FoundationSkTemplateResource::getUrl('index', panel: 'admin', isAbsolute: false), 'show' => true],
-        ['key' => 'number', 'label' => 'Nomor SK', 'hint' => 'Langkah 2 · Periode & rentang', 'url' => \App\Filament\Resources\FoundationSkNumberSettings\FoundationSkNumberSettingResource::getUrl('index', panel: 'admin', isAbsolute: false), 'show' => $skCanManage],
-        ['key' => 'generate', 'label' => 'Generate', 'hint' => 'Langkah 3 · Buat PDF', 'url' => \App\Filament\Admin\Pages\FoundationSkGenerate::getUrl(panel: 'admin', isAbsolute: false), 'show' => $skCanManage],
-        ['key' => 'documents', 'label' => 'Dokumen SK', 'hint' => 'Langkah 4 · Hasil & unduh', 'url' => \App\Filament\Resources\FoundationSkDocuments\FoundationSkDocumentResource::getUrl('index', panel: 'admin', isAbsolute: false), 'show' => true],
+        ['key' => 'generate', 'label' => 'Generate', 'hint' => 'Langkah 2 · Nomor, draft, PDF', 'url' => \App\Filament\Admin\Pages\FoundationSkGenerate::getUrl(panel: 'admin', isAbsolute: false), 'show' => $skCanManage],
+        ['key' => 'documents', 'label' => 'Dokumen SK', 'hint' => 'Langkah 3 · Hasil & unduh', 'url' => \App\Filament\Resources\FoundationSkDocuments\FoundationSkDocumentResource::getUrl('index', panel: 'admin', isAbsolute: false), 'show' => true],
     ], fn (array $step): bool => $step['show']));
 @endphp
 <style>
@@ -27,7 +26,7 @@
 .skx-hero h1{margin:0;font-size:1.15rem;font-weight:750;color:var(--skx-accent)}.skx-hero p{margin:.3rem 0 0;color:var(--skx-muted);font-size:.84rem}
 .skx-grid{display:grid;gap:1rem}.skx-grid.cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}.skx-grid.cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}.skx-grid.split{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);align-items:start}
 .skx-field label{display:block;margin-bottom:.3rem;font-size:.76rem;font-weight:700}.skx-field small{display:block;margin-top:.25rem;color:var(--skx-muted);font-size:.7rem}
-.skx-field input[type=text],.skx-field input[type=number],.skx-field select,.skx-field input[type=file]{width:100%;min-height:2.5rem;border:1px solid var(--skx-line);border-radius:.6rem;background:var(--skx-bg);color:var(--skx-text);padding:.45rem .65rem;font-size:.84rem}
+.skx-field input[type=text],.skx-field input[type=number],.skx-field input[type=date],.skx-field select,.skx-field input[type=file]{width:100%;min-height:2.5rem;border:1px solid var(--skx-line);border-radius:.6rem;background:var(--skx-bg);color:var(--skx-text);padding:.45rem .65rem;font-size:.84rem}
 .skx-error{margin-top:.25rem;color:var(--skx-danger);font-size:.74rem}
 .skx-stat span{color:var(--skx-muted);font-size:.74rem}.skx-stat strong{display:block;margin-top:.15rem;font-size:1.55rem;color:var(--skx-accent)}
 .skx-summary dl{display:grid;grid-template-columns:1fr auto;gap:.5rem .75rem;margin:0;font-size:.82rem}.skx-summary dt{color:var(--skx-muted)}.skx-summary dd{margin:0;font-weight:700;text-align:right}
@@ -36,8 +35,12 @@
 .skx-table-wrap{overflow-x:auto}.skx-table{width:100%;border-collapse:collapse}.skx-table th{padding:.65rem 1rem;background:var(--skx-soft);color:var(--skx-muted);font-size:.68rem;text-align:left;text-transform:uppercase;white-space:nowrap}.skx-table td{padding:.65rem 1rem;border-top:1px solid var(--skx-line);font-size:.8rem}
 .skx-link{color:var(--skx-accent);font-weight:700;text-decoration:none}.skx-link:hover{text-decoration:underline}
 .skx-empty{padding:1.4rem;text-align:center;color:var(--skx-muted);font-size:.82rem}
+.skx-grid.cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.skx-step-title{margin:0 0 .6rem;font-size:.86rem;font-weight:700;color:var(--skx-accent)}
+.skx-mini{width:100%;min-height:2.1rem;border:1px solid var(--skx-line);border-radius:.5rem;background:var(--skx-bg);color:var(--skx-text);padding:.25rem .5rem;font-size:.8rem}.skx-mini:disabled{opacity:.6;background:var(--skx-soft)}
+.skx-badge{display:inline-block;padding:.15rem .55rem;border-radius:999px;background:var(--skx-soft);border:1px solid var(--skx-line);font-size:.7rem;font-weight:700}.skx-badge.ok{background:var(--skx-accent-soft);color:var(--skx-accent);border-color:var(--skx-accent)}.skx-badge.warn{background:var(--skx-warn-soft);color:var(--skx-warn);border-color:var(--skx-warn)}
 .skx-actions{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
-@media(max-width:900px){.skx-grid.cols-4{grid-template-columns:repeat(2,minmax(0,1fr))}.skx-grid.cols-2,.skx-grid.split{grid-template-columns:1fr}}
+@media(max-width:900px){.skx-grid.cols-3,.skx-grid.cols-4{grid-template-columns:repeat(2,minmax(0,1fr))}.skx-grid.cols-2,.skx-grid.split{grid-template-columns:1fr}}
 </style>
 <nav class="skx-steps" aria-label="Alur SK Yayasan">
     @foreach($skSteps as $step)

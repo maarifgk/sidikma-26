@@ -32,6 +32,8 @@ class FoundationSkTemplateController extends Controller
             'periode' => '', 'tahun' => $now->year,
             'nomor_sk' => FoundationSkBatchService::formatNumber(1, 4, $sampleText, $now),
             'teks_nomor_sk' => (string) $sampleText,
+            'nomor_urut' => '0001', 'nomor_teks' => FoundationSkBatchService::resolveText($sampleText, $now),
+            'tahun_pelajaran' => FoundationSkBatchService::schoolYear($now),
             'tanggal_sk' => $long, 'tanggal_penetapan' => $long,
         ]);
 

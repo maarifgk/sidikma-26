@@ -137,4 +137,32 @@ class FoundationSkPdfServiceTest extends TestCase
 
         $this->actingAs($admin)->get(route('foundation-sk.templates.preview', $template))->assertOk()->assertHeader('Content-Type', 'application/pdf');
     }
+
+    public function test_legacy_angle_bracket_placeholders_and_dirty_signature_fields_render_correctly(): void
+    {
+        $school = new \App\Models\School(['name' => "MI Ma'arif Wonosari", 'school_level' => 'MI']);
+        $assignment = new EmployeeAssignment(['start_date' => '2024-07-01', 'end_date' => '2027-06-30']);
+        $assignment->setRelation('position', new \App\Models\EmployeePosition(['name' => 'Guru Kelas']))->setRelation('school', $school);
+        $employee = new Employee(['name' => 'Siti Aminah', 'employee_code' => 'EW-1', 'nuptk' => '999', 'birth_place' => 'Wonosari', 'birth_date' => '1990-05-17', 'employment_status' => 'GTY']);
+        $employee->setRelation('currentAssignment', $assignment)->setRelation('school', $school);
+        $user = new User(['name' => 'Siti Aminah']);
+        $user->setRelation('employee', $employee);
+        $template = new FoundationSkTemplate();
+        $template->forceFill(['name' => 'T', 'paper_size' => 'A4', 'orientation' => 'portrait', 'builder_data' => [
+            'decision' => ['title' => 'SK', 'number' => 'Nomor : <<Nomor>><<Nomor SK 2026>>'],
+            'sections' => ['menetapkan' => "Pertama : x\n1. Nama : <<Nama>>\n2. TTL : <<TempatLahir>>, <<TanggalLahir>>\n3. <<EWANUGK>> <<NUPTK>> <<Asal Madrasah/Sekolah>> <<Mata Pelajaran>> <<Tahun Pelajaran>> <<Tanggal Berlaku>> <<Tanggal Berakhir>> <<Jenis Kepegawaian>>"],
+            'signature' => ['ditetapkan_di' => 'Ditetapkan di : Gunungkidul', 'label_tanggal' => 'Gunungkidul'],
+            'copies' => ['items' => 'Kepala <<Induk Instansi>> Kab. Gunungkidul; Kepala <<Asal Madrasah/Sekolah>>'],
+        ]])->syncOriginal();
+
+        $html = app(FoundationSkPdfService::class)->renderHtml($template, $user, ['nomor_sk' => '0012/SK.X', 'nomor_urut' => '0012', 'nomor_teks' => 'SK.X', 'tahun_pelajaran' => '2026/2027']);
+
+        foreach (['Nomor : 0012/SK.X', 'Siti Aminah', 'Wonosari, 17 Mei 1990', 'EW-1 999', "MI Ma&#039;arif Wonosari", 'Guru Kelas', '2026/2027', '1 Juli 2024', '30 Juni 2027', 'Guru Tetap Yayasan', 'Kantor Kementerian Agama'] as $expected) {
+            $this->assertStringContainsString($expected, $html);
+        }
+        $this->assertStringNotContainsString('&lt;&lt;', $html);
+        $this->assertStringNotContainsString('Ditetapkan di : Gunungkidul', $html);
+        $this->assertStringContainsString('<span>Ditetapkan di</span><b>:</b><span>Gunungkidul</span>', $html);
+        $this->assertStringContainsString('<span>Pada Tanggal</span>', $html);
+    }
 }

@@ -99,11 +99,52 @@ class FoundationSkPdfService
             'tanggal_penetapan' => $values['tanggal_penetapan'] ?? $skDate, 'tanggal_sk' => $skDate,
             'tanggal_cetak' => $long(now()), 'waktu_cetak' => now()->format('d-m-Y H:i'),
             'bulan' => now()->locale('id')->translatedFormat('F'),
+            'tahun_pelajaran' => $values['tahun_pelajaran'] ?? FoundationSkBatchService::schoolYear(now()),
+            'induk_instansi' => $this->parentInstitution($school?->school_level),
+            'nomor_urut' => $values['nomor_urut'] ?? '0001', 'nomor_teks' => $values['nomor_teks'] ?? '',
         ], $values);
     }
 
-    /** Mengganti placeholder tanpa escape; view Blade yang melakukan escape saat menampilkan. */
-    private function fillPlaceholders(string $text, array $map): string { return preg_replace_callback('/\{\{\s*([a-z0-9_]+)\s*\}\}/i', fn ($m) => (string) (($map[$m[1]] ?? null) ?: '-'), $text); }
+    /** Induk instansi sekolah: madrasah -> Kemenag, sekolah umum -> Dinas Pendidikan. */
+    private function parentInstitution(?string $level): string
+    {
+        $level = strtolower(trim((string) $level));
+        if ($level === '') return '-';
+        if (preg_match('/^(ra|mi|mts|ma|mak)\b/', $level) === 1) return 'Kantor Kementerian Agama';
+
+        return 'Dinas Pendidikan, Pemuda dan Olahraga';
+    }
+
+    /** Alias penanda gaya lama <<...>> (kunci dinormalisasi: huruf kecil, tanpa spasi/simbol) ke kunci peta. */
+    private const LEGACY_ALIASES = [
+        'nama' => 'nama_lengkap', 'tempatlahir' => 'tempat_lahir', 'tanggallahir' => 'tgl_lahir', 'ewanugk' => 'nis',
+        'tmt' => 'tmt_pertama', 'pendidikandantahunlulus' => 'pendidikan_terakhir', 'jeniskepegawaian' => 'status_kepegawaian',
+        'asalmadrasahsekolah' => 'nama_sekolah', 'asalmadrasah' => 'nama_sekolah', 'asalsekolah' => 'nama_sekolah', 'madrasahsekolah' => 'nama_sekolah',
+        'matapelajaran' => 'ketugasan', 'tanggalberlaku' => 'tanggal_mulai', 'tanggalberakhir' => 'tanggal_selesai',
+    ];
+
+    /** Mengganti placeholder tanpa escape ({{token}} dan <<Token>>); view Blade yang melakukan escape saat menampilkan. */
+    private function fillPlaceholders(string $text, array $map): string
+    {
+        $text = preg_replace_callback('/\{\{\s*([a-z0-9_]+)\s*\}\}/i', fn ($m) => (string) (($map[$m[1]] ?? null) ?: '-'), $text);
+
+        $normalized = [];
+        foreach ($map as $key => $value) {
+            if (is_scalar($value)) $normalized[preg_replace('/[^a-z0-9]/', '', strtolower($key))] = $value;
+        }
+
+        return preg_replace_callback('/<<\s*([^<>]+?)\s*>>/u', function (array $m) use ($map, $normalized): string {
+            $key = preg_replace('/[^a-z0-9]/', '', mb_strtolower($m[1]));
+            // "<<Nomor>><<Nomor SK 2026>>": nomor urut, lalu "/teks nomor".
+            if (str_starts_with($key, 'nomorsk')) { $suffix = trim((string) ($map['nomor_teks'] ?? '')); return $suffix === '' ? '' : '/'.ltrim($suffix, '/'); }
+            if ($key === 'nomor') return (string) ($map['nomor_urut'] ?? '-');
+            $alias = self::LEGACY_ALIASES[$key] ?? null;
+            $value = $alias !== null ? ($map[$alias] ?? null) : ($normalized[$key] ?? null);
+
+            return filled($value) ? (string) $value : '-';
+        }, $text);
+    }
+
     private function replacePlaceholders(string $text, array $map): string { return preg_replace_callback('/\{\{\s*([a-z0-9_]+)\s*\}\}/i', fn ($m) => $this->escape((string) ($map[$m[1]] ?? '-')), $text); }
     private function escape(mixed $value): string { return e((string) ($value ?? '-')); }
     private function document(FoundationSkTemplate $template, string $body, string $css): string { $size = in_array(strtoupper((string) $template->paper_size), ['A4', 'F4', 'LEGAL', 'LETTER'], true) ? strtoupper((string) $template->paper_size) : 'A4'; $orientation = $template->orientation === 'landscape' ? 'landscape' : 'portrait'; $base = '@page{size:'.$size.' '.$orientation.';margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0;background:#fff;color:#111;font-family:"Times New Roman",serif}body{font-size:11pt}.sk-letterhead{border-bottom:1.2pt solid #111;padding-bottom:2mm;margin-bottom:8mm}.sk-letterhead table{width:100%;border-collapse:collapse;table-layout:fixed}.sk-letterhead td{vertical-align:middle;text-align:center}.sk-letterhead td:nth-child(2){text-align:right!important}.sk-letterhead td:nth-child(2)>div:first-child{font-family:"Bodoni 72","Bodoni MT",Didot,serif}.sk-letterhead td:nth-child(2)>h1,.sk-letterhead td:nth-child(2)>div:nth-of-type(2){font-family:Calibri,Arial,sans-serif}.sk-logo{width:48mm}.sk-logo img{display:block;width:44.45mm;height:28.95mm;object-fit:contain;margin:auto}.sk-mark{width:10mm}.sk-top{font-size:11pt;font-weight:700}.sk-letterhead h1{font-size:16pt;line-height:1.05;margin:1mm 0;font-weight:700;text-align:right!important}.sk-letterhead div{font-size:9pt;line-height:1.15}.sk-content{line-height:1.15}.sk-content p{margin:2.5mm 0;text-align:justify}.sk-content h2{text-align:center;font-size:12pt;margin:0 0 2mm;font-weight:700}.sk-number{text-align:center;margin-bottom:7mm}.sk-content section{margin:3mm 0}.sk-content ol{margin:1mm 0 2mm;padding-left:10mm}.sk-content li{margin:1mm 0}.sk-content table{width:100%;border-collapse:collapse}.sk-content td{vertical-align:top;padding:0 1mm}.sk-content td:first-child{width:32mm}.signature{margin-left:55%;margin-top:10mm;page-break-inside:avoid}.sk-content img{max-width:100%;height:auto}@media print{html,body{background:#fff}}'.$css; return '<!doctype html><html><head><meta charset="utf-8"><style>'.$base.'</style></head><body>'.$body.'</body></html>'; }

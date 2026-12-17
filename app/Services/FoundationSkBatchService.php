@@ -42,15 +42,27 @@ class FoundationSkBatchService
             ->values();
     }
 
-    /** Format nomor: 0001/teks. Teks mendukung {{tahun}} dan {{bulan_romawi}} dari tanggal SK. */
-    public static function formatNumber(int $urut, int $digit, ?string $text, Carbon $date): string
+    /** Teks nomor dengan {{tahun}} dan {{bulan_romawi}} diganti dari tanggal SK. */
+    public static function resolveText(?string $text, Carbon $date): string
     {
         $romans = [1 => 'I', 2 => 'II', 3 => 'III', 4 => 'IV', 5 => 'V', 6 => 'VI', 7 => 'VII', 8 => 'VIII', 9 => 'IX', 10 => 'X', 11 => 'XI', 12 => 'XII'];
-        $text = trim((string) $text);
-        $text = preg_replace(['/\{\{\s*tahun\s*\}\}/i', '/\{\{\s*bulan_romawi\s*\}\}/i'], [(string) $date->year, $romans[$date->month]], $text);
+
+        return trim((string) preg_replace(['/\{\{\s*tahun\s*\}\}/i', '/\{\{\s*bulan_romawi\s*\}\}/i'], [(string) $date->year, $romans[$date->month]], trim((string) $text)));
+    }
+
+    /** Format nomor: 0001/teks. */
+    public static function formatNumber(int $urut, int $digit, ?string $text, Carbon $date): string
+    {
+        $text = self::resolveText($text, $date);
         $number = str_pad((string) $urut, max(1, $digit), '0', STR_PAD_LEFT);
 
         return $text === '' ? $number : $number.'/'.ltrim($text, '/');
+    }
+
+    /** Tahun pelajaran dari tanggal: Juli-Desember = tahun/tahun+1, Januari-Juni = tahun-1/tahun. */
+    public static function schoolYear(Carbon $date): string
+    {
+        return $date->month >= 7 ? $date->year.'/'.($date->year + 1) : ($date->year - 1).'/'.$date->year;
     }
 
     /** Nomor urut terakhir yang sudah dipakai pada teks nomor yang sama (untuk petunjuk nomor mulai). */
@@ -168,6 +180,9 @@ class FoundationSkBatchService
             'periode_sk' => trim($draft->batch->decree_period.' '.$date->year),
             'tahun' => $date->year,
             'nomor_sk' => (string) $draft->nomor_sk,
+            'nomor_urut' => str_pad((string) $draft->nomor_urut, max(1, (int) $draft->batch->digit_nomor), '0', STR_PAD_LEFT),
+            'nomor_teks' => self::resolveText($draft->batch->nomor_text, $date),
+            'tahun_pelajaran' => self::schoolYear($date),
             'teks_nomor_sk' => (string) $draft->batch->nomor_text,
             'tanggal_penetapan' => $long,
             'tanggal_sk' => $long,

@@ -156,29 +156,6 @@ class AdminPanelProvider extends PanelProvider
                             ->url(fn (): string => \App\Filament\Resources\FoundationSkNumberSettings\FoundationSkNumberSettingResource::getUrl('index', panel: 'admin', isAbsolute: false))
                             ->isActiveWhen(fn (): bool => request()->routeIs('filament.admin.resources.foundation-sk-number-settings.*'))
                             ->visible(fn (): bool => auth()->user()?->isAdminInduk() && auth()->user()->can('sk-yayasan.manage')),
-<<<<<<< HEAD
-                        NavigationItem::make('Generate SK Yayasan')
-                            ->url(fn (): string => Route::has('filament.admin.pages.foundation-sk-generate')
-                                ? FoundationSkGenerate::getUrl(panel: 'admin', isAbsolute: false)
-                                : '#')
-                            ->visible(fn (): bool => (auth()->user()?->isAdminInduk() && auth()->user()->can('sk-yayasan.manage'))
-                                && Route::has('filament.admin.pages.foundation-sk-generate')),
-                    ]),
-                NavigationItem::make('SK Yayasan')
-                    ->group('HOMES')
-                    ->icon('heroicon-o-document-text')
-                    ->sort(1)
-                    ->url(fn (): string => FoundationDecrees::getUrl(panel: 'admin', isAbsolute: false))
-                    ->isActiveWhen(fn (): bool => request()->routeIs('filament.admin.pages.sk-yayasan*'))
-                    ->visible(fn (): bool => false)
-                    ->childItems([
-                        NavigationItem::make('Dashboard SK')
-                            ->url(fn (): string => DecreeDashboard::getUrl(panel: 'admin', isAbsolute: false))
-                            ->visible(fn (): bool => DecreeDashboard::canAccess())
-                            ->isActiveWhen(fn (): bool => request()->routeIs('filament.admin.pages.sk-yayasan.dashboard')),
-                        NavigationItem::make('Upload / Kelola SK')
-                            ->url(fn (): string => FoundationDecrees::getUrl(panel: 'admin', isAbsolute: false).'#kelola-sk'),
-=======
                         NavigationItem::make('Generate SK')
                             ->url(fn (): string => FoundationSkGenerate::getUrl(panel: 'admin', isAbsolute: false))
                             ->isActiveWhen(fn (): bool => request()->routeIs('filament.admin.pages.foundation-sk-generate'))
@@ -187,7 +164,6 @@ class AdminPanelProvider extends PanelProvider
                             ->url(fn (): string => \App\Filament\Resources\FoundationSkDocuments\FoundationSkDocumentResource::getUrl('index', panel: 'admin', isAbsolute: false))
                             ->isActiveWhen(fn (): bool => request()->routeIs('filament.admin.resources.foundation-sk-documents.*'))
                             ->visible(fn (): bool => auth()->user()?->isAdminInduk() || (auth()->user()?->can('sk-yayasan.view') ?? false)),
->>>>>>> 3b9d658
                     ]),
                 NavigationItem::make('Presensi')
                     ->group('HOMES')

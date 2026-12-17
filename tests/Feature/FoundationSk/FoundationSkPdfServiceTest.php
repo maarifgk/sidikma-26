@@ -16,7 +16,7 @@ class FoundationSkPdfServiceTest extends TestCase
         return FoundationSkTemplate::create(array_merge([
             'name' => 'Builder PDF', 'slug' => 'builder-pdf-'.uniqid(), 'paper_size' => 'A4', 'orientation' => 'portrait',
             'content' => 'Legacy {{nama_lengkap}}', 'html_template' => 'Legacy', 'custom_css' => '.old{}', 'is_active' => true,
-            'builder_data' => ['header' => ['top_text' => 'KOP', 'institution_name' => 'Yayasan Maju', 'address' => 'Jl. Merdeka 1', 'whatsapp' => '0812', 'email' => 'info@y.test'], 'decision' => ['title' => 'SK Pengangkatan', 'number' => '{{nomor_sk}}', 'opening' => 'Dengan ini menetapkan {{periode}} {{tahun}} {{teks_nomor_sk}}'], 'sections' => ['menimbang' => 'Menimbang isi {{nis}} {{nip}} {{nuptk}}', 'mengingat' => 'Mengingat isi', 'memutuskan' => 'Memutuskan isi', 'menetapkan' => 'Menetapkan isi'], 'fonts' => ['body' => 11]],
+            'builder_data' => ['header' => ['top_text' => 'KOP', 'institution_name' => 'Yayasan Maju', 'address' => 'Jl. Merdeka 1', 'whatsapp' => '0812', 'email' => 'info@y.test'], 'decision' => ['title' => 'SK Pengangkatan', 'number' => '{{nomor_sk}}', 'opening' => 'Dengan ini menetapkan {{periode}} {{tahun}} {{teks_nomor_sk}}'], 'sections' => ['menimbang' => 'Menimbang isi {{nis}} {{nip}} {{nuptk}}', 'mengingat' => 'Mengingat isi', 'judul_tengah' => 'MEMUTUSKAN', 'menetapkan' => 'Menetapkan isi {{nama_lengkap}} {{nip}} {{nuptk}}'], 'fonts' => ['body' => 11]],
         ], $overrides));
     }
 
@@ -27,7 +27,7 @@ class FoundationSkPdfServiceTest extends TestCase
         $user->setRelation('employee', Employee::query()->where('user_id', $user->id)->first());
         $html = app(FoundationSkPdfService::class)->renderHtml($this->template(), $user, ['periode' => '2026/2027', 'tahun' => 2026, 'nomor_sk' => '0099/SK', 'teks_nomor_sk' => 'SK Yayasan', 'jabatan' => 'Guru', 'nis' => 'NIS-1', 'nip' => 'NIP-2', 'nuptk' => 'NUPTK-3', 'nama_sekolah' => 'Sekolah Contoh']);
 
-        foreach (['Yayasan Maju', 'Jl. Merdeka 1', 'SK Pengangkatan', 'Dengan ini menetapkan', 'Menimbang isi', 'Mengingat isi', 'Memutuskan isi', 'Menetapkan isi', 'Budi Tester', 'NIP-2', 'NUPTK-3', '2026/2027', '0099/SK'] as $expected) {
+        foreach (['Yayasan Maju', 'Jl. Merdeka 1', 'SK Pengangkatan', 'Dengan ini menetapkan', 'Menimbang isi', 'Mengingat isi', 'MEMUTUSKAN', 'Menetapkan isi', 'Budi Tester', 'NIP-2', 'NUPTK-3', '2026/2027', '0099/SK'] as $expected) {
             $this->assertStringContainsString($expected, $html);
         }
         $this->assertStringStartsWith('%PDF-', app(FoundationSkPdfService::class)->pdf($this->template(), $user, ['nomor_sk' => '0099/SK']));
@@ -47,11 +47,7 @@ class FoundationSkPdfServiceTest extends TestCase
     {
         foreach ([['A4', 'portrait'], ['F4', 'landscape'], ['Legal', 'portrait']] as [$size, $orientation]) {
             $html = app(FoundationSkPdfService::class)->renderHtml($this->template(['paper_size' => $size, 'orientation' => $orientation]));
-<<<<<<< HEAD
-            $this->assertStringContainsString("@page{size:" . strtoupper($size) . " {$orientation};", $html);
-=======
             $this->assertStringContainsString("@page{size:".strtoupper($size)." {$orientation};margin:0}", $html);
->>>>>>> 3b9d658
         }
     }
 

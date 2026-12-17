@@ -150,7 +150,7 @@ class DecreeProposalForm
                     ->directory('photos')
                     ->image()
                     ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
-                    ->maxSize(1024000)
+                    ->maxSize(10240)
                     ->required(),
                 FileUpload::make('diploma_path')
                     ->label('IJAZAH TERAKHIR (PDF)')
@@ -158,7 +158,7 @@ class DecreeProposalForm
                     ->visibility('private')
                     ->directory('diplomas')
                     ->acceptedFileTypes(['application/pdf'])
-                    ->maxSize(1024000)
+                    ->maxSize(10240)
                     ->required(),
                 FileUpload::make('application_letter_path')
                     ->label('SURAT PERMOHONAN (PDF)')
@@ -166,7 +166,7 @@ class DecreeProposalForm
                     ->visibility('private')
                     ->directory('application-letters')
                     ->acceptedFileTypes(['application/pdf'])
-                    ->maxSize(1024000)
+                    ->maxSize(10240)
                     ->required(),
                 FileUpload::make('service_statement_path')
                     ->label('SURAT PERNYATAAN SIAP BERHIDMAD (PDF)')
@@ -174,7 +174,7 @@ class DecreeProposalForm
                     ->visibility('private')
                     ->directory('service-statements')
                     ->acceptedFileTypes(['application/pdf'])
-                    ->maxSize(1024000)
+                    ->maxSize(10240)
                     ->required(),
                 FileUpload::make('teaching_certificate_path')
                     ->label('AKTA MENGAJAR (BAGI YANG MEMILIKI)')
@@ -183,7 +183,7 @@ class DecreeProposalForm
                     ->visibility('private')
                     ->directory('teaching-certificates')
                     ->acceptedFileTypes(['application/pdf', 'image/jpeg', 'image/png'])
-                    ->maxSize(1024000),
+                    ->maxSize(10240),
                 FileUpload::make('educator_certificate_path')
                     ->label('SERTIFIKAT PENDIDIK (BAGI YANG MEMILIKI)')
                     ->nullable()
@@ -191,14 +191,14 @@ class DecreeProposalForm
                     ->visibility('private')
                     ->directory('educator-certificates')
                     ->acceptedFileTypes(['application/pdf', 'image/jpeg', 'image/png'])
-                    ->maxSize(1024000),
+                    ->maxSize(10240),
                 FileUpload::make('task_assignment_certificate_path')
                     ->label('SERTIFIKAT PEMBAGIAN TUGAS DARI KEPALA SEKOLAH/MADRASAH')
                     ->disk('decree-proposals')
                     ->visibility('private')
                     ->directory('task-assignment-certificates')
                     ->acceptedFileTypes(['application/pdf', 'image/jpeg', 'image/png'])
-                    ->maxSize(1024000)
+                    ->maxSize(10240)
                     ->required(),
             ])
             ->columns(2);

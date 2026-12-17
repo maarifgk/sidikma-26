@@ -7,6 +7,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Builder;
+use App\Models\School;
 use Spatie\Permission\Models\Role;
 
 class UserForm
@@ -51,6 +52,18 @@ class UserForm
                     ->required()
                     ->native(false)
                     ->visibleOn('create'),
+                Select::make('school_id')
+                    ->label('MADRASAH/SEKOLAH PENEMPATAN')
+                    ->placeholder('-- Pilih --')
+                    ->options(fn (): array => School::query()
+                        ->where('is_active', true)
+                        ->orderBy('name')
+                        ->pluck('name', 'id')
+                        ->all())
+                    ->searchable()
+                    ->preload()
+                    ->native(false)
+                    ->helperText('Isi untuk akun Admin Sekolah/Madrasah agar akses terikat ke madrasah yang dipilih.'),
                 Select::make('roles')
                     ->label('Role')
                     ->relationship(

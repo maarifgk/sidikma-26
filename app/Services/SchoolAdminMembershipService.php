@@ -10,10 +10,34 @@ use Illuminate\Support\Str;
 
 class SchoolAdminMembershipService
 {
-    public function sync(User $user): ?Membership
+    public function sync(User $user, ?int $schoolId = null): ?Membership
     {
         if ((! $user->is_active) || (! $user->hasRole(User::ROLE_ADMIN_SEKOLAH_MADRASAH))) {
             return null;
+        }
+
+        $foundation = Foundation::application();
+
+        if ($schoolId !== null) {
+            $school = School::query()
+                ->whereKey($schoolId)
+                ->where('foundation_id', $foundation->getKey())
+                ->where('is_active', true)
+                ->first();
+
+            if (! $school instanceof School) {
+                return null;
+            }
+
+            return Membership::query()->updateOrCreate([
+                'user_id' => $user->getKey(),
+                'foundation_id' => $foundation->getKey(),
+                'school_id' => $school->getKey(),
+            ], [
+                'status' => 'active',
+                'start_date' => now()->toDateString(),
+                'end_date' => null,
+            ]);
         }
 
         $activeMembership = $user->memberships()
@@ -25,7 +49,6 @@ class SchoolAdminMembershipService
             return $activeMembership;
         }
 
-        $foundation = Foundation::application();
         $schools = School::query()
             ->where('foundation_id', $foundation->getKey())
             ->where('is_active', true)

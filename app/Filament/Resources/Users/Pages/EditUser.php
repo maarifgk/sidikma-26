@@ -14,6 +14,10 @@ class EditUser extends EditRecord
     protected function mutateFormDataBeforeFill(array $data): array
     {
         $data['password'] = null;
+        $data['school_id'] = $this->getRecord()->memberships()
+            ->active()
+            ->whereNotNull('school_id')
+            ->value('school_id');
 
         return $data;
     }
@@ -22,8 +26,15 @@ class EditUser extends EditRecord
     {
         $data['updated_by'] = auth()->id();
 
+        $schoolId = filled($data['school_id'] ?? null) ? (int) $data['school_id'] : null;
+        unset($data['school_id']);
+
+        $this->selectedSchoolId = $schoolId;
+
         return $data;
     }
+
+    private ?int $selectedSchoolId = null;
 
     protected function afterSave(): void
     {
@@ -32,6 +43,9 @@ class EditUser extends EditRecord
             $this->getRecord()->syncRoles([User::ROLE_ADMIN_INDUK]);
         }
 
-        app(SchoolAdminMembershipService::class)->sync($this->getRecord());
+        app(SchoolAdminMembershipService::class)->sync(
+            $this->getRecord(),
+            $this->selectedSchoolId,
+        );
     }
 }

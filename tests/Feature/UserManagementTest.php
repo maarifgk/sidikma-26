@@ -119,7 +119,7 @@ class UserManagementTest extends TestCase
     public function test_password_is_blank_on_edit_and_can_be_changed_explicitly(): void
     {
         $user = User::factory()->create(['password' => 'password-lama']);
-        $user->assignRole(User::ROLE_GURU_PEGAWAI);
+        $user->assignRole(User::ROLE_ADMIN_SEKOLAH_MADRASAH);
 
         Livewire::test(EditUser::class, ['record' => $user->getRouteKey()])
             ->assertSet('data.password', null)
@@ -217,7 +217,7 @@ class UserManagementTest extends TestCase
     public function test_admin_can_toggle_other_user_status_from_table(): void
     {
         $user = User::factory()->create(['is_active' => true]);
-        $user->assignRole(User::ROLE_GURU_PEGAWAI);
+        $user->assignRole(User::ROLE_ADMIN_SEKOLAH_MADRASAH);
 
         Livewire::test(ListUsers::class)
             ->call('updateTableColumnState', 'is_active', (string) $user->getKey(), false);
@@ -231,7 +231,7 @@ class UserManagementTest extends TestCase
     public function test_admin_can_delete_another_user_but_not_its_own_account(): void
     {
         $user = User::factory()->create();
-        $user->assignRole(User::ROLE_GURU_PEGAWAI);
+        $user->assignRole(User::ROLE_ADMIN_SEKOLAH_MADRASAH);
 
         Livewire::test(ListUsers::class)
             ->assertTableActionVisible(DeleteAction::class, $user)

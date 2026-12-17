@@ -22,9 +22,14 @@ class CreateUser extends CreateRecord
 
     private ?string $selectedRoleName = null;
 
+    private ?int $selectedSchoolId = null;
+
     protected function mutateFormDataBeforeCreate(array $data): array
     {
         $this->selectedRoleName = $data['role_name'] ?? null;
+        $this->selectedSchoolId = filled($data['school_id'] ?? null)
+            ? (int) $data['school_id']
+            : null;
 
         if (! in_array($this->selectedRoleName, [
             User::ROLE_ADMIN_INDUK,
@@ -37,6 +42,7 @@ class CreateUser extends CreateRecord
         }
 
         unset($data['role_name']);
+        unset($data['school_id']);
 
         $data['is_active'] = array_key_exists('is_active', $data)
             ? (bool) $data['is_active']
@@ -54,7 +60,10 @@ class CreateUser extends CreateRecord
             $this->getRecord()->syncRoles([$this->selectedRoleName]);
         }
 
-        app(SchoolAdminMembershipService::class)->sync($this->getRecord());
+        app(SchoolAdminMembershipService::class)->sync(
+            $this->getRecord(),
+            $this->selectedSchoolId,
+        );
     }
 
     protected function getCreateFormAction(): Action

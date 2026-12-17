@@ -11,6 +11,7 @@ use App\Models\Employee;
 use App\Models\EmployeeAssignment;
 use App\Models\EmployeePosition;
 use App\Models\Foundation;
+use App\Models\PaymentInvoice;
 use App\Models\School;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
@@ -75,6 +76,24 @@ class EmployeeResourceTest extends TestCase
         $foundation = $this->createFoundation('SATU');
         $school = $this->createSchool($foundation, 'Madrasah Satu', '12345678');
         $position = EmployeePosition::factory()->create(['name' => 'Guru Kelas']);
+
+        foreach (range(1, 6) as $month) {
+            $dueDate = sprintf('2026-%02d-28', $month);
+
+            PaymentInvoice::query()->create([
+                'foundation_id' => $foundation->getKey(),
+                'school_id' => $school->getKey(),
+                'user_id' => $this->admin->getKey(),
+                'academic_year' => '2026/2027',
+                'invoice_number' => PaymentInvoice::generateInvoiceNumber(),
+                'description' => sprintf('IURAN %s 2026', now()->createFromFormat('Y-m-d', $dueDate)->format('F')),
+                'amount' => 25000,
+                'status' => PaymentInvoice::STATUS_PAID,
+                'payment_method' => PaymentInvoice::METHOD_TRANSFER,
+                'due_date' => $dueDate,
+                'paid_at' => $dueDate.' 10:00:00',
+            ]);
+        }
 
         Livewire::test(CreateEmployee::class)
             ->set('data.employee_code', ' peg-001 ')
@@ -497,4 +516,5 @@ class EmployeeResourceTest extends TestCase
             'is_active' => true,
         ]);
     }
+
 }

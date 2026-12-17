@@ -64,7 +64,8 @@ class FoundationSkPdfService
         $end = $assignment?->end_date;
         // Masa berlaku SK yang diisi di generate/draft menggantikan tanggal penugasan.
         $validFrom = filled($values['berlaku_mulai'] ?? null) ? $values['berlaku_mulai'] : $start;
-        $validTo = filled($values['berlaku_sampai'] ?? null) ? $values['berlaku_sampai'] : $end;
+        // Jika masa berlaku diisi, tanggal akhir lama dari penugasan tidak boleh ikut tercampur.
+        $validTo = filled($values['berlaku_sampai'] ?? null) ? $values['berlaku_sampai'] : (filled($values['berlaku_mulai'] ?? null) ? null : $end);
         $period = (string) ($values['periode'] ?? '');
         $year = $values['tahun'] ?? (preg_match('/(19|20)\d{2}/', $period, $match) ? (int) $match[0] : now()->year);
         $skDate = $values['tanggal_sk'] ?? $long(now());

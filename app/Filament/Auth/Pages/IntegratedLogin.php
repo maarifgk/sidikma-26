@@ -127,12 +127,13 @@ class IntegratedLogin extends Login
         $components = [
             $this->getEmailFormComponent(),
             $this->getPasswordFormComponent(),
-            $this->getRememberFormComponent(),
         ];
 
         if (config('turnstile.enabled')) {
             $components[] = TextInput::make('turnstile_token')->hidden()->dehydrated();
         }
+
+        $components[] = $this->getRememberFormComponent();
 
         return $schema->components($components);
     }

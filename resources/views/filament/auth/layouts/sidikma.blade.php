@@ -70,32 +70,58 @@
     @if (config('turnstile.enabled') && filled(config('turnstile.site_key')))
         <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
         <script>
-            window.addEventListener('load', function () {
-                const renderTurnstile = () => {
-                const form = document.querySelector('#form');
-                if (!form || form.querySelector('.cf-turnstile')) return;
-                if (!window.turnstile) { window.setTimeout(renderTurnstile, 100); return; }
-                const wrapper = document.createElement('div');
-                wrapper.className = 'cf-turnstile';
-                wrapper.dataset.sitekey = @json(config('turnstile.site_key'));
-                wrapper.dataset.theme = 'light';
-                const host = document.querySelector('.sidikma-auth__form-wrap') || form.parentElement;
-                host?.prepend(wrapper);
-                const wireRoot = form.closest('[wire\\:id]');
-                const component = wireRoot && window.Livewire?.find(wireRoot.getAttribute('wire:id'));
-                window.turnstile.render(wrapper, {
-                    sitekey: wrapper.dataset.sitekey,
-                    action: 'login',
-                    callback: token => {
-                        component?.set('data.turnstile_token', token);
-                    },
-                    'expired-callback': () => {
-                        component?.set('data.turnstile_token', null);
-                    },
-                });
+            (() => {
+                const siteKey = @json(config('turnstile.site_key'));
+
+                const setToken = (token) => {
+                    const form = document.querySelector('#form');
+                    const wireRoot = form?.closest('[wire\\:id]');
+                    const component = wireRoot && window.Livewire?.find(wireRoot.getAttribute('wire:id'));
+                    component?.set('data.turnstile_token', token || null);
                 };
-                renderTurnstile();
-            });
+
+                const renderTurnstile = () => {
+                    const form = document.querySelector('#form');
+                    const password = form?.querySelector('#form\\.password');
+                    if (!form || !password || !window.turnstile) {
+                        window.setTimeout(renderTurnstile, 100);
+                        return;
+                    }
+
+                    const existing = form.querySelector('[data-sidikma-turnstile]');
+                    if (existing?.dataset.rendered === 'true') return;
+
+                    const wrapper = existing || document.createElement('div');
+                    wrapper.className = 'cf-turnstile my-4';
+                    wrapper.dataset.sidikmaTurnstile = 'true';
+                    wrapper.dataset.sitekey = siteKey;
+                    wrapper.dataset.theme = 'light';
+                    wrapper.dataset.rendered = 'false';
+
+                    const passwordField = password.closest('.fi-fo-field-wrp') || password.parentElement;
+                    passwordField?.parentElement?.insertBefore(wrapper, passwordField.nextElementSibling);
+
+                    window.turnstile.render(wrapper, {
+                        sitekey: siteKey,
+                        action: 'login',
+                        appearance: 'always',
+                        execution: 'render',
+                        theme: 'light',
+                        callback: (token) => setToken(token),
+                        'expired-callback': () => setToken(null),
+                        'error-callback': () => setToken(null),
+                    });
+                    wrapper.dataset.rendered = 'true';
+                };
+
+                const scheduleRender = () => window.setTimeout(renderTurnstile, 0);
+                window.addEventListener('load', scheduleRender, { once: true });
+                document.addEventListener('livewire:navigated', scheduleRender);
+                document.addEventListener('livewire:init', () => {
+                    window.Livewire.hook('morph.updated', scheduleRender);
+                }, { once: true });
+                scheduleRender();
+            })();
         </script>
     @endif
 </x-filament-panels::layout.base>

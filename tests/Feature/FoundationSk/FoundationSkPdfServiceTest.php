@@ -227,4 +227,23 @@ class FoundationSkPdfServiceTest extends TestCase
         $template->forceFill(['name' => 'T', 'paper_size' => 'A4', 'orientation' => 'portrait', 'builder_data' => ['copies' => ['items' => 'Kepala <<Induk Instansi>> Kab. X']]])->syncOriginal();
         $this->assertStringContainsString('Kepala Dinas Pendidikan Kab.', app(FoundationSkPdfService::class)->renderHtml($template, $user, []));
     }
+
+    public function test_pdf_is_compacted_to_one_page_when_content_slightly_overflows(): void
+    {
+        $user = new User(['name' => 'Budi']);
+        $user->setRelation('employee', (new Employee(['name' => 'Budi']))->setRelation('currentAssignment', null));
+        $template = new FoundationSkTemplate();
+        $make = fn (int $rep) => $template->forceFill(['name' => 'T', 'paper_size' => 'A4', 'orientation' => 'portrait', 'builder_data' => [
+            'sections' => ['menimbang' => str_repeat('Bahwa pertimbangan yang cukup panjang untuk menguji pemadatan halaman dokumen. ', $rep), 'menetapkan' => 'Pertama : isi'],
+            'copies' => ['title' => 'Tembusan Yth;', 'items' => 'Satu; Dua; Tiga'],
+        ]])->syncOriginal();
+        $pages = fn (string $pdf): int => preg_match_all('/\/Type\s*\/Page[^s]/', $pdf);
+
+        $service = app(FoundationSkPdfService::class);
+        $raw = \Barryvdh\DomPDF\Facade\Pdf::loadHTML($service->renderHtml($make(48), $user, [], 1.0))->setPaper('a4', 'portrait');
+        $raw->output();
+        $this->assertGreaterThan(1, $raw->getDomPDF()->getCanvas()->get_page_count(), 'prasyarat: ukuran normal harus lebih dari 1 halaman');
+        $this->assertSame(1, $pages($service->pdf($make(48), $user, []))); // melebihi 1 halaman pada ukuran normal, dipadatkan
+        $this->assertGreaterThan(1, $pages($service->pdf($make(120), $user, []))); // terlalu panjang: tidak dipaksa
+    }
 }

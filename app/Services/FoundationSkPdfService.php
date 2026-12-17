@@ -9,7 +9,7 @@ use Barryvdh\DomPDF\Facade\Pdf;
 
 class FoundationSkPdfService
 {
-    public function renderHtml(FoundationSkTemplate $template, ?User $user = null, array $values = []): string
+    public function renderHtml(FoundationSkTemplate $template, ?User $user = null, array $values = [], float $fit = 1.0): string
     {
         $builder = $template->builder_data;
         $hasBuilder = is_array($builder) && ($template->getRawOriginal('builder_data') !== null);
@@ -22,16 +22,33 @@ class FoundationSkPdfService
         // Satu sumber tampilan: view yang sama dipakai preview template dan PDF hasil generate.
         return view('foundation-sk.pdf', [
             'template' => $template,
+            'fit' => $fit,
             'signatureOverride' => (array) ($values['signature_override'] ?? []),
             'fill' => fn (string $text): string => $this->fillPlaceholders($text, $map),
         ])->render();
     }
 
+    /** Skala terkecil yang masih terbaca saat dokumen dipadatkan agar muat satu halaman. */
+    private const MIN_FIT = 0.8;
+
+    /**
+     * PDF satu halaman: jika isi melebihi satu halaman, huruf dan jarak diperkecil bertahap
+     * (maksimal sampai MIN_FIT) hingga muat. Dokumen yang memang sangat panjang tetap boleh lebih dari satu halaman.
+     */
     public function pdf(FoundationSkTemplate $template, ?User $user = null, array $values = []): string
     {
-        return Pdf::loadHTML($this->renderHtml($template, $user, $values))
-            ->setPaper(strtolower((string) ($template->paper_size ?: 'A4')), $template->orientation === 'landscape' ? 'landscape' : 'portrait')
-            ->output();
+        $paper = strtolower((string) ($template->paper_size ?: 'A4'));
+        $orientation = $template->orientation === 'landscape' ? 'landscape' : 'portrait';
+        $output = '';
+
+        for ($fit = 1.0; $fit >= self::MIN_FIT - 0.001; $fit = round($fit - 0.02, 2)) {
+            $pdf = Pdf::loadHTML($this->renderHtml($template, $user, $values, $fit))->setPaper($paper, $orientation);
+            $output = $pdf->output();
+
+            if ($pdf->getDomPDF()->getCanvas()->get_page_count() <= 1) break;
+        }
+
+        return $output;
     }
 
     private function renderLegacy(FoundationSkTemplate $template, ?User $user, array $values): string

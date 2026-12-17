@@ -156,6 +156,20 @@
                     </tbody>
                 </table></div>
 
+                <div class="skx-card-body" style="border-top:1px solid var(--skx-line);display:grid;gap:.6rem">
+                    <strong>Tambah guru/pegawai ke daftar ini</strong>
+                    <div class="skx-grid cols-3" style="align-items:end">
+                        <div class="skx-field"><label>Cari nama atau NUPTK</label><input type="text" wire:model.live.debounce.400ms="addSearch" placeholder="Ketik nama…"></div>
+                        <div class="skx-field"><label>Guru/pegawai ({{ $candidates->count() }} ditampilkan)</label>
+                            <select wire:model="addUserId">
+                                <option value="">— pilih —</option>
+                                @foreach($candidates as $candidate)<option value="{{ $candidate->user_id }}">{{ $candidate->name }} — {{ $candidate->school?->name ?? 'tanpa sekolah' }}</option>@endforeach
+                            </select></div>
+                        <div><x-filament::button color="gray" icon="heroicon-o-plus" wire:click="addDraft" wire:loading.attr="disabled" wire:target="addDraft">Tambah ke draft</x-filament::button></div>
+                    </div>
+                    <small style="color:var(--skx-muted)">Draft baru memakai pengaturan batch dan nomor urut berikutnya. Hanya guru aktif yang belum ada di daftar yang muncul. Untuk menghapus, pakai tautan “Hapus” di baris draft.</small>
+                </div>
+
                 @if($pending > 0)
                     <div class="skx-card-body" style="border-top:1px solid var(--skx-line);display:grid;gap:.8rem">
                         <label class="skx-note" style="display:flex;gap:.6rem;align-items:flex-start;cursor:pointer"><input type="checkbox" wire:model.live="replaceExisting" style="margin-top:.2rem"><span><strong>Ganti SK yang sudah ada.</strong> Guru bertanda “Sudah punya SK” dilewati kecuali opsi ini dinyalakan; jika dinyalakan, SK lama diganti dengan nomor draft ini.</span></label>

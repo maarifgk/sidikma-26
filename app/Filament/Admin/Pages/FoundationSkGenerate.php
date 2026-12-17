@@ -34,6 +34,8 @@ class FoundationSkGenerate extends Page
     public string $nomorText = '';
     public string $tanggalSk = '';
     public string $berlakuMulai = '';
+    public string $addSearch = '';
+    public ?int $addUserId = null;
     public string $berlakuSampai = '';
     public string $signerName = '';
     public string $signerTitle = '';
@@ -111,6 +113,7 @@ class FoundationSkGenerate extends Page
 
             return $data + [
                 'drafts' => $drafts,
+                'candidates' => $this->service()->candidates($batch, $this->addSearch),
                 'existingKeys' => $existing,
                 'pending' => $drafts->where('status', FoundationSkDraft::STATUS_DRAFT)->count(),
                 'done' => $drafts->where('status', FoundationSkDraft::STATUS_GENERATED)->count(),
@@ -268,6 +271,25 @@ class FoundationSkGenerate extends Page
         } catch (\RuntimeException $e) {
             Notification::make()->danger()->title($e->getMessage())->send();
         }
+    }
+
+    public function addDraft(): void
+    {
+        abort_unless(static::canAccess(), 403);
+        $batch = FoundationSkBatch::query()->findOrFail($this->batchId);
+        if (! $this->addUserId) {
+            Notification::make()->warning()->title('Pilih guru/pegawai terlebih dahulu.')->send();
+            return;
+        }
+        try {
+            $draft = $this->service()->addDraft($batch, (int) $this->addUserId, auth()->user());
+        } catch (\RuntimeException $e) {
+            Notification::make()->danger()->title($e->getMessage())->send();
+            return;
+        }
+        $this->addUserId = null;
+        $this->addSearch = '';
+        Notification::make()->success()->title('Draft ditambahkan: '.$draft->user?->name)->send();
     }
 
     public function deleteDraft(int $draftId): void

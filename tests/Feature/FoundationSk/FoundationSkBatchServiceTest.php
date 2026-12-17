@@ -91,6 +91,25 @@ class FoundationSkBatchServiceTest extends TestCase
         $this->assertNull($draft->fresh()->berlaku_sampai);
     }
 
+    public function test_add_draft_appends_teacher_with_next_number_and_rejects_duplicates(): void
+    {
+        $this->teachers(2, 'Januari');
+        $batch = $this->service->createBatch($this->batchData($this->template()), $this->admin);
+        $extra = $this->teachers(1, 'Juli')[0];
+        $extraUserId = $extra instanceof \App\Models\Employee ? $extra->user_id : $extra->id;
+
+        $this->assertSame($extraUserId, $this->service->candidates($batch)->first()->user_id);
+        $draft = $this->service->addDraft($batch, $extraUserId, $this->admin);
+
+        $this->assertSame(7, $draft->nomor_urut);
+        $this->assertSame('0007/SK/I/2027', $draft->nomor_sk);
+        $this->assertSame(3, $batch->drafts()->count());
+        $this->assertCount(0, $this->service->candidates($batch));
+
+        $this->expectException(\RuntimeException::class);
+        $this->service->addDraft($batch, $extraUserId, $this->admin);
+    }
+
     public function test_user_scope_targets_a_single_teacher(): void
     {
         [$a] = $this->teachers(2);

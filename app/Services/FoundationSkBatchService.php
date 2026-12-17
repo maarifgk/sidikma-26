@@ -156,6 +156,51 @@ class FoundationSkBatchService
         ]);
     }
 
+    /** Guru aktif yang belum ada di batch ini (untuk menambah draft manual). */
+    public function candidates(FoundationSkBatch $batch, string $search = '', int $limit = 50): Collection
+    {
+        $taken = $batch->drafts()->pluck('user_id');
+
+        return Employee::query()
+            ->with(['user', 'school'])
+            ->where('is_active', true)
+            ->whereNotNull('user_id')
+            ->whereNotIn('user_id', $taken)
+            ->when(trim($search) !== '', fn ($q) => $q->where(fn ($w) => $w->where('name', 'like', '%'.trim($search).'%')->orWhere('nuptk', 'like', '%'.trim($search).'%')))
+            ->orderBy('name')
+            ->limit($limit)
+            ->get()
+            ->filter(fn (Employee $e): bool => $e->user !== null)
+            ->values();
+    }
+
+    /** Menambah satu guru ke batch sebagai draft baru; nomor urut = nomor tertinggi di batch + 1. */
+    public function addDraft(FoundationSkBatch $batch, int $userId, User $actor): FoundationSkDraft
+    {
+        self::authorize($actor);
+
+        return DB::transaction(function () use ($batch, $userId): FoundationSkDraft {
+            $employee = Employee::query()->where('is_active', true)->where('user_id', $userId)->first();
+            if (! $employee || ! $employee->user) throw new \RuntimeException('Guru/pegawai aktif tidak ditemukan.');
+            if ($batch->drafts()->where('user_id', $userId)->exists()) throw new \RuntimeException('Guru ini sudah ada di daftar draft.');
+
+            $urut = max((int) $batch->drafts()->max('nomor_urut') + 1, (int) $batch->nomor_awal);
+
+            return FoundationSkDraft::create([
+                'batch_id' => $batch->id,
+                'user_id' => $userId,
+                'nomor_urut' => $urut,
+                'nomor_sk' => self::formatNumber($urut, $batch->digit_nomor, $batch->nomor_text, $batch->tanggal_sk),
+                'tanggal_sk' => $batch->tanggal_sk,
+                'berlaku_mulai' => $batch->berlaku_mulai,
+                'berlaku_sampai' => $batch->berlaku_sampai,
+                'signer_name' => $batch->signer_name,
+                'signer_title' => $batch->signer_title,
+                'status' => FoundationSkDraft::STATUS_DRAFT,
+            ]);
+        });
+    }
+
     public function deleteDraft(FoundationSkDraft $draft, User $actor): void
     {
         self::authorize($actor);

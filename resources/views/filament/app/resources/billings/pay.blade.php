@@ -14,6 +14,6 @@
         <div><dt>Sudah Dibayar</dt><dd>Rp {{ number_format($paidAmount, 0, ',', '.') }}</dd></div>
         <div><dt>Sisa Tagihan</dt><dd><strong>Rp {{ number_format($remainingAmount, 0, ',', '.') }}</strong></dd></div>
     </dl>
-    <p>Pembayaran diproses hanya melalui QRIS Midtrans. Kode QR resmi akan ditampilkan oleh Snap setelah checkout berhasil dibuka.</p>
+    <p>Pembayaran diproses melalui Midtrans Snap. Metode yang tersedia, termasuk QRIS bila diaktifkan oleh merchant, akan ditampilkan oleh checkout Midtrans.</p>
     @error('payment') <p role="alert" style="color: #dc2626;">{{ $message }}</p> @enderror
 </div>

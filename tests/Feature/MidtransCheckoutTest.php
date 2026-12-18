@@ -20,6 +20,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\ViewErrorBag;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -639,6 +640,13 @@ class MidtransCheckoutTest extends TestCase
             ->assertHasNoErrors()
             ->assertDispatched('midtrans-checkout', token: 'user-token');
         Http::assertSentCount(1);
+        $paymentView = view('filament.app.resources.billings.pay', [
+            'invoice' => $this->invoice->refresh(),
+            'errors' => new ViewErrorBag(),
+        ])->render();
+        $this->assertStringNotContainsString('hanya melalui QRIS Midtrans', $paymentView);
+        $this->assertStringContainsString('termasuk QRIS bila diaktifkan oleh merchant', $paymentView);
+        $this->assertStringContainsString('Metode yang tersedia', $paymentView);
         $this->assertDatabaseCount('midtrans_transactions', 1);
         $this->assertSame('unpaid', $this->invoice->refresh()->status);
     }

@@ -10,6 +10,7 @@ use App\Notifications\SidikmaResetPassword;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
 use Livewire\Livewire;
@@ -101,6 +102,36 @@ class SidikmaAuthenticationTest extends TestCase
             ->assertRedirect(url('/app'));
 
         $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_all_official_roles_can_login_when_turnstile_is_enabled(): void
+    {
+        config(['turnstile.enabled' => true, 'turnstile.secret_key' => 'test-secret']);
+        Http::fake(['challenges.cloudflare.com/*' => ['success' => true]]);
+
+        $accounts = [
+            [User::ROLE_ADMIN_INDUK, 'turnstile-admin@example.test', '/admin'],
+            [User::ROLE_ADMIN_SEKOLAH_MADRASAH, 'turnstile-school@example.test', '/app'],
+            [User::ROLE_GURU_PEGAWAI, 'turnstile-teacher@example.test', '/app'],
+        ];
+
+        foreach ($accounts as [$role, $email, $redirect]) {
+            $user = User::factory()->create([
+                'email' => $email,
+                'password' => Hash::make('password-benar'),
+            ]);
+            $user->assignRole($role);
+
+            Livewire::test(IntegratedLogin::class)
+                ->set('data.email', $email)
+                ->set('data.password', 'password-benar')
+                ->set('data.turnstile_token', 'turnstile-token')
+                ->call('authenticate')
+                ->assertHasNoErrors()
+                ->assertRedirect(url($redirect));
+
+            auth()->logout();
+        }
     }
 
     public function test_login_matches_email_case_insensitively_and_trims_email(): void

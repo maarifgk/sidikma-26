@@ -126,7 +126,9 @@ class Dashboard extends BaseDashboard
                     isAbsolute: false,
                 )
                 : null,
-            'activitiesUrl' => EmployeeActivityRequestResource::getUrl(panel: 'app', isAbsolute: false),
+            'activitiesUrl' => $user->hasRole(User::ROLE_ADMIN_SEKOLAH_MADRASAH)
+                ? EmployeeActivityRequestResource::getUrl(panel: 'app', isAbsolute: false)
+                : null,
             'currentEmployee' => $currentEmployee,
             'mobileAvatarUrl' => $currentEmployee?->avatarUrl() ?? asset('images/default-avatar.svg'),
             'paidAmount' => $invoices->where('status', PaymentInvoice::STATUS_PAID)->sum('amount'),

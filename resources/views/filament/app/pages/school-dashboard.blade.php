@@ -215,7 +215,9 @@
         <article class="sd-panel">
             <header class="sd-panel-head">
                 <div><div class="sd-eyebrow">Aktivitas</div><h2 class="sd-panel-title">Aktivitas Terbaru</h2><p class="sd-panel-subtitle">Usulan terbaru dari lembaga</p></div>
-                <a href="{{ $activitiesUrl ?? '#' }}" class="sd-button">Lihat Semua</a>
+                @if (filled($activitiesUrl ?? null))
+                    <a href="{{ $activitiesUrl }}" class="sd-button">Lihat Semua</a>
+                @endif
             </header>
             <div class="sd-list">
                 @forelse (($activities ?? collect()) as $activity)

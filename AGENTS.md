@@ -66,3 +66,31 @@ infrastructure tanpa kebutuhan.
 
 Traceability kebijakan: Recovery Task `REC-12-IMPLEMENTATION-FIRST`, Root Cause
 `RCA-012-RECOVERY-EFFICIENCY`, Defect `DEF-POLICY-001`.
+
+## Otomasi testing Docker SIDIKMA 26
+
+Gunakan PowerShell berikut dari root proyek:
+
+```powershell
+.\scripts\test-docker.ps1
+```
+
+Runner ini menggunakan context `desktop-linux` melalui `--context`, sehingga
+context global pengguna tidak diubah. Jika Docker Engine belum aktif, runner
+mencoba menjalankan `docker desktop start`, lalu menunggu Engine dan database
+testing sampai siap. Aplikasi memakai PHP 8.3 dan MariaDB 11.4 dengan database
+terisolasi `sidikma_testing` serta volume bernama `sidikma_testing_mysql_data`.
+
+`APP_URL` dan `ASSET_URL` testing diarahkan ke `http://127.0.0.1:8003` dan
+tidak membaca `.env` utama. Container dan volume dipertahankan untuk pemakaian
+berikutnya; runner tidak menjalankan `down -v`, reset database, migrasi produksi,
+atau fallback ke Laragon/SQLite. Browser smoke test dijalankan melalui container
+Playwright. Untuk sementara melewati smoke test browser:
+
+```powershell
+.\scripts\test-docker.ps1 -SkipBrowser
+```
+
+Jika Docker Engine tidak tersedia setelah batas waktu, runner berhenti dengan
+pesan BLOCKED yang jelas. Jangan mengganti runner ini dengan pengujian native
+tanpa persetujuan task.

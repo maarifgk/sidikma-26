@@ -68,6 +68,18 @@ class PanelAccessTest extends TestCase
         $this->get('/app')->assertOk();
     }
 
+    public function test_teacher_dashboard_does_not_render_unauthorized_activity_link(): void
+    {
+        $teacher = User::factory()->create();
+        $teacher->assignRole(User::ROLE_GURU_PEGAWAI);
+
+        $this->actingAs($teacher);
+
+        $this->get('/app')
+            ->assertOk()
+            ->assertDontSee('Lihat Semua');
+    }
+
     public function test_user_without_an_official_role_cannot_access_either_panel(): void
     {
         $user = User::factory()->create();

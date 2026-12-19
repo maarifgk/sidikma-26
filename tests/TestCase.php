@@ -38,6 +38,14 @@ abstract class TestCase extends BaseTestCase
             && in_array($effectiveConnection->getConfig('host'), ['localhost', '127.0.0.1'], true)
             && $effectiveConnection->getConfig('unix_socket') === '/run/mysqld/mysqld.sock';
 
+        $databaseIsDockerMysql = $effectiveConnection->getDriverName() === 'mysql'
+            && $connection === 'mysql'
+            && env('SIDIKMA_DOCKER_TESTING', false) === true
+            && $database === 'sidikma_testing'
+            && $effectiveConnection->getConfig('host') === 'db';
+
+        $databaseIsDisposableMysql = $databaseIsDisposableMysql || $databaseIsDockerMysql;
+
         if (! $databaseIsTestingSqlite && ! $databaseIsDisposableMysql) {
             throw new \RuntimeException(
                 'Pengujian dibatalkan: database test wajib menggunakan SQLite testing atau MySQL disposable. '
@@ -135,7 +143,13 @@ abstract class TestCase extends BaseTestCase
 
         if (in_array(config('database.default'), ['sqlite', 'mysql'], true)
             && ! env('SIDIKMA_TARGETED_FULL_SCHEMA', false)) {
-            $options['--path'] = [database_path('rec11-employee-migrations-20261213')];
+            $migrationPath = env('SIDIKMA_BROWSER_TESTING', false) === true
+                ? base_path('storage/testing/REC-18F-browser-migrations')
+                : (env('SIDIKMA_DOCKER_TESTING', false) === true
+                    ? base_path('storage/testing/REC-18F-mysql-migrations')
+                    : database_path('rec11-employee-migrations-20261213'));
+
+            $options['--path'] = [$migrationPath];
             $options['--realpath'] = true;
         }
 

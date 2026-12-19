@@ -130,9 +130,35 @@ class SchoolInvoiceResourceTest extends TestCase
 
     public function test_invoice_menu_is_available_to_school_admin(): void
     {
+        $this->assertContains(SchoolInvoiceResource::class, filament()->getPanel('app')->getResources());
+        $this->assertTrue(\Illuminate\Support\Facades\Route::has('filament.app.resources.school-invoices.index'));
+
+        $items = collect(filament()->getNavigation())
+            ->flatMap(fn ($group) => $group->getItems())
+            ->filter(fn ($item) => $item->getLabel() === 'Invoice');
+
+        $this->assertCount(1, $items);
+        $this->assertSame('PAYMENT', $items->first()->getGroup());
+        $this->assertSame(SchoolInvoiceResource::getUrl(panel: 'app'), $items->first()->getUrl());
+
         $this->get('/app')
             ->assertOk()
-            ->assertSee('Invoice');
+            ->assertSee('Invoice')
+            ->assertSee('/app/school-invoices');
+    }
+
+    public function test_teacher_cannot_see_or_open_school_invoice_menu(): void
+    {
+        $teacher = User::factory()->create();
+        $teacher->assignRole(User::ROLE_GURU_PEGAWAI);
+        $this->actingAs($teacher);
+
+        $items = collect(filament()->getNavigation())
+            ->flatMap(fn ($group) => $group->getItems());
+
+        $this->assertFalse($items->contains(fn ($item) => $item->getLabel() === 'Invoice'));
+        $this->get(SchoolInvoiceResource::getUrl(panel: 'app', isAbsolute: false))
+            ->assertForbidden();
     }
 
     public function test_payment_information_is_dynamic_and_read_only_for_school_admin(): void

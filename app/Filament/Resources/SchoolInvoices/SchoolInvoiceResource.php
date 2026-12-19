@@ -12,6 +12,7 @@ use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use UnitEnum;
 
 class SchoolInvoiceResource extends Resource
 {
@@ -19,7 +20,15 @@ class SchoolInvoiceResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedDocumentCurrencyDollar;
 
-    protected static bool $shouldRegisterNavigation = false;
+    // REC-18F / RCA-018F-INVOICE-NAV-REGISTRATION / DEF-INVOICE-NAV-018F-001
+    // Let Filament register the resource navigation and apply canViewAny().
+    protected static bool $shouldRegisterNavigation = true;
+
+    protected static string|UnitEnum|null $navigationGroup = 'PAYMENT';
+
+    protected static ?string $navigationLabel = 'Invoice';
+
+    protected static ?int $navigationSort = 3;
 
     protected static ?string $modelLabel = 'Invoice';
 

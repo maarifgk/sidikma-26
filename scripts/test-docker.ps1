@@ -51,6 +51,8 @@ $contextExists = (& docker context ls --format '{{.Name}}' | Where-Object { $_ -
 if (-not $contextExists) { Fail "Context Docker '$Context' tidak tersedia." }
 
 New-Item -ItemType Directory -Force -Path $RuntimeRoot | Out-Null
+$DockerProjectRoot = $ProjectRoot.Replace('\', '/')
+$DockerfilePath = $Dockerfile.Replace('\', '/')
 
 @'
 FROM php:8.3-cli-bookworm
@@ -59,32 +61,31 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
     && docker-php-ext-install bcmath exif gd intl mbstring mysqli opcache pcntl pdo_mysql zip \
     && rm -rf /var/lib/apt/lists/*
-COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 WORKDIR /var/www/html
-CMD ["sh", "-lc", "composer install --no-interaction --prefer-dist && php artisan migrate --seed --force && php artisan serve --host=0.0.0.0 --port=8000"]
+CMD ["sh", "-lc", "php artisan migrate --seed --force && php artisan serve --host=0.0.0.0 --port=8000"]
 '@ | Set-Content -LiteralPath $Dockerfile -Encoding utf8
 
 @"
 name: $ComposeProject
 services:
   db:
-    image: mariadb:11.4
+    image: mysql:8.0
     environment:
-      MARIADB_DATABASE: sidikma_testing
-      MARIADB_USER: sidikma_testing
-      MARIADB_PASSWORD: sidikma_testing_password
-      MARIADB_ROOT_PASSWORD: sidikma_testing_root_password
+      MYSQL_DATABASE: sidikma_testing
+      MYSQL_USER: sidikma_testing
+      MYSQL_PASSWORD: sidikma_testing_password
+      MYSQL_ROOT_PASSWORD: sidikma_testing_root_password
     volumes:
       - sidikma_testing_mysql_data:/var/lib/mysql
     healthcheck:
-      test: ["CMD-SHELL", "mariadb-admin ping -h 127.0.0.1 -u root -psidikma_testing_root_password --silent"]
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -psidikma_testing_root_password --silent"]
       interval: 3s
       timeout: 3s
       retries: 30
   app:
     build:
-      context: $ProjectRoot.Replace('\','/')
-      dockerfile: $Dockerfile.Replace('\','/')
+      context: $DockerProjectRoot
+      dockerfile: $DockerfilePath
     environment:
       APP_ENV: testing
       APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
@@ -107,8 +108,9 @@ services:
       QUEUE_CONNECTION: sync
       MAIL_MAILER: array
       TURNSTILE_ENABLED: 'false'
+      SIDIKMA_DOCKER_TESTING: 'true'
     volumes:
-      - '$ProjectRoot.Replace('\','/'):/var/www/html'
+      - '$DockerProjectRoot`:/var/www/html'
     ports:
       - '${PreviewPort}:8000'
     depends_on:
@@ -118,7 +120,7 @@ services:
     image: mcr.microsoft.com/playwright:v1.55.0-noble
     working_dir: /work
     volumes:
-      - '$ProjectRoot.Replace('\','/'):/work'
+      - '$DockerProjectRoot`:/work'
     depends_on:
       - app
     entrypoint: ["node", "-e"]

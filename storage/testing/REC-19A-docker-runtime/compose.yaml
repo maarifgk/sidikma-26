@@ -1,0 +1,62 @@
+﻿name: sidikma-testing
+services:
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: sidikma_testing
+      MYSQL_USER: sidikma_testing
+      MYSQL_PASSWORD: sidikma_testing_password
+      MYSQL_ROOT_PASSWORD: sidikma_testing_root_password
+    volumes:
+      - sidikma_testing_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -psidikma_testing_root_password --silent"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  app:
+    build:
+      context: C:/laragon/www/yayasan-app
+      dockerfile: C:/laragon/www/yayasan-app/storage/testing/REC-19A-docker-runtime/Dockerfile
+    environment:
+      APP_ENV: testing
+      APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      APP_URL: http://127.0.0.1:8003
+      ASSET_URL: http://127.0.0.1:8003
+      DB_CONNECTION: mysql
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_DATABASE: sidikma_testing
+      DB_USERNAME: sidikma_testing
+      DB_PASSWORD: sidikma_testing_password
+      SIDIKMA_DB_CONNECTION: mysql
+      SIDIKMA_DB_HOST: db
+      SIDIKMA_DB_PORT: 3306
+      SIDIKMA_DB_DATABASE: sidikma_testing
+      SIDIKMA_DB_USERNAME: sidikma_testing
+      SIDIKMA_DB_PASSWORD: sidikma_testing_password
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: array
+      TURNSTILE_ENABLED: 'false'
+      SIDIKMA_DOCKER_TESTING: 'true'
+    volumes:
+      - 'C:/laragon/www/yayasan-app:/var/www/html'
+    ports:
+      - '8003:8000'
+    depends_on:
+      db:
+        condition: service_healthy
+  browser:
+    image: mcr.microsoft.com/playwright:v1.55.0-noble
+    working_dir: /work
+    volumes:
+      - 'C:/laragon/www/yayasan-app:/work'
+    depends_on:
+      - app
+    entrypoint: ["node", "-e"]
+    command: ["const {{ chromium }} = require('playwright'); (async()=>{{ const b=await chromium.launch({{headless:true}}); const p=await b.newPage(); const r=await p.goto('http://app:8000/app/login'); if(!r || !r.ok()) throw new Error('Login page unavailable'); console.log('Browser smoke PASS', r.status()); await b.close(); }})().catch(e=>{{ console.error(e); process.exit(1); }});"]
+volumes:
+  sidikma_testing_mysql_data:
+    name: sidikma_testing_mysql_data
